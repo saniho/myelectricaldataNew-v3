@@ -10,11 +10,6 @@ arch:
 startup: application
 boot: auto
 hassio_api: true
-map:
-  - type: homeassistant_config
-    read_only: true
-  - type: share
-    read_only: true
 ports:
   8100/tcp: null
   5432/tcp: null
@@ -30,9 +25,6 @@ options:
   med_client_secret: ""
   med_api_url: "https://www.v2.myelectricaldata.fr/api"
   debug: false
-  import_v1: false
-  import_v1_path: "/homeassistant/myelectricaldata/cache.db"
-  import_v1_dry_run: false
   periode_analyse: "defaut"
   periode_debut: "1/9"
   grafana_password: ""
@@ -41,9 +33,6 @@ schema:
   med_client_secret: password
   med_api_url: url
   debug: bool
-  import_v1: bool
-  import_v1_path: str
-  import_v1_dry_run: bool
   periode_analyse: list(defaut|tempo|glissante|calendaire|personnalisee)
   periode_debut: match(^(0?[1-9]|[12][0-9]|3[01])/(0?[1-9]|1[0-2])$)
   grafana_password: password?

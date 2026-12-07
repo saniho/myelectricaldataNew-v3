@@ -191,14 +191,6 @@ cd /app
 /app/entrypoint.sh &
 BACKEND_PID=$!
 
-# --- Import optionnel de l'historique de la v1 (outil officiel, une fois les PDL récupérés) ---
-if [ "$(jq -r '.import_v1 // false' "$OPTIONS")" = "true" ]; then
-  log "Import des données MyElectricalData v1 demandé"
-  PG_BIN="$PG_BIN" DB_NAME="$DB_NAME" /import_v1.sh \
-    "$(jq -r '.import_v1_path // "/homeassistant/myelectricaldata/cache.db"' "$OPTIONS")" \
-    "$(jq -r '.import_v1_dry_run // false' "$OPTIONS")" &
-fi
-
 set +e
 wait "$BACKEND_PID"
 RC=$?
