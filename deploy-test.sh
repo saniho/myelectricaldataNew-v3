@@ -2,9 +2,10 @@
 # Construit et lance MyElectricalData new en local (LXC, VM, poste de test).
 #
 # Usage :
-#   ./deploy-test.sh                      # identifiants factices, port 8100
+#   ./deploy-test.sh                      # identifiants factices, port 127.0.0.1:8100
 #   MED_CLIENT_ID=xxx MED_CLIENT_SECRET=yyy ./deploy-test.sh
 #   PORT=18100 ./deploy-test.sh
+#   BIND=0.0.0.0 ./deploy-test.sh         # UI accessible depuis l'extérieur (LXC)
 #   MED_VERSION=2.26.0 ./deploy-test.sh   # version amont (défaut : Dockerfile)
 #
 # Prérequis : docker. Arrêt : docker rm -f med-test.
@@ -13,6 +14,7 @@ set -euo pipefail
 IMAGE="${IMAGE:-med-test}"
 NAME="${NAME:-med-test}"
 PORT="${PORT:-8100}"
+BIND="${BIND:-127.0.0.1}"
 MED_VERSION="${MED_VERSION:-}"
 ADDON_DIR="$(cd "$(dirname "$0")" && pwd)/myelectricaldata_new"
 DATA="${DATA:-/opt/med/data}"
@@ -40,7 +42,7 @@ chmod 777 "$DATA"
 
 # --- Démarrage ---
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker run -d --name "$NAME" -v "$DATA:/data" -p "127.0.0.1:$PORT:8100" "$IMAGE" >/dev/null
+docker run -d --name "$NAME" -v "$DATA:/data" -p "$BIND:$PORT:8100" "$IMAGE" >/dev/null
 
 echec() {
   echo "ERREUR : $1" >&2
@@ -67,7 +69,11 @@ curl -fsS --max-time 3 "http://127.0.0.1:$PORT/" | grep -q '<div id="root"' \
 
 version=$(docker exec "$NAME" sh -c 'echo "${MED_VERSION:-inconnue}"' 2>/dev/null || echo inconnue)
 echo "OK : MyElectricalData $version (démarrage réel vérifié)."
-echo "  UI      : http://IP:$PORT"
+if [ "$BIND" = "127.0.0.1" ]; then
+  echo "  UI      : http://127.0.0.1:$PORT (locale ; BIND=0.0.0.0 pour l'ouvrir)"
+else
+  echo "  UI      : http://IP:$PORT"
+fi
 echo "  Logs    : docker logs -f $NAME"
 echo "  Arrêt   : docker rm -f $NAME"
 echo "  Données : $DATA (identifiants réels : éditer options.json puis relancer)"

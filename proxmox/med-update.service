@@ -1,0 +1,8 @@
+[Unit]
+Description=Mise à jour de MyElectricalData (test local Proxmox)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/med/med-update.sh

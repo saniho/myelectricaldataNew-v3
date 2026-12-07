@@ -1,0 +1,10 @@
+[Unit]
+Description=Vérifie les mises à jour de MyElectricalData toutes les 6 h
+
+[Timer]
+OnCalendar=*-*-* 04/6:00:00
+Persistent=true
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target

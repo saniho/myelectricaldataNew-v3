@@ -60,3 +60,21 @@ Si vous ajoutez les deux dépôts, la boutique affiche deux sections : la stable
 | Données | base propre à l'add-on | base séparée |
 
 Les deux peuvent être installés côte à côte, mais **évitez de les faire tourner en même temps en continu** : ils utilisent le même compte et se partagent le quota journalier de la passerelle. Pour la plupart des utilisateurs, la version stable suffit.
+
+## Tester dans un LXC Proxmox
+
+Le dépôt fournit un déploiement autonome dans un conteneur LXC (test hors Home Assistant, avec Docker) :
+
+```bash
+# sur l'hôte Proxmox, en root
+git clone https://github.com/saniho/myelectricaldataNew-v3.git
+cd myelectricaldataNew-v3
+./proxmox/install-med-lxc.sh          # CTID 200, IP DHCP, stockage détecté
+```
+
+Le script crée le LXC Debian, installe Docker, construit l'image, vérifie le démarrage réel (PostgreSQL, `/api/ping`, interface) puis active un **timer systemd qui vérifie les mises à jour toutes les 6 h** : nouvelles commits du fork et dernière release amont → reconstruction et redémarrage automatiques (les données de `/opt/med/data` sont conservées, l'ancien conteneur reste en place si la construction échoue).
+
+- Interface : `http://IP-du-LXC:8100`
+- Journal des mises à jour : `pct exec 200 -- journalctl -u med-update`
+- Vrais identifiants Enedis : éditer `/opt/med/data/options.json` dans le LXC
+- Sans Proxmox : `./deploy-test.sh` fait la même chose sur n'importe quelle machine avec Docker
