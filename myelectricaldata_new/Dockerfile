@@ -1,7 +1,9 @@
 ARG MED_VERSION=2.24.1
 
 # --- Sources officielles de la version suivie (une seule fois, sur la machine de build) ---
-FROM --platform=$BUILDPLATFORM alpine:3.20 AS src
+# Bases épinglées par digest (manifest multi-arch : amd64 + arm64) pour que la construction
+# ne dérive pas quand une nouvelle version du tag est publiée.
+FROM --platform=$BUILDPLATFORM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc AS src
 ARG MED_VERSION
 RUN apk add --no-cache git
 WORKDIR /src
@@ -15,20 +17,20 @@ RUN set -e; for p in /patches/*.patch; do \
     done
 
 # --- Interface web : fichiers statiques, identiques pour toutes les architectures ---
-FROM --platform=$BUILDPLATFORM node:20-alpine AS webbuild
+FROM --platform=$BUILDPLATFORM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS webbuild
 COPY --from=src /src/apps/web /src/apps/web
 WORKDIR /src/apps/web
 RUN npm ci --no-audit --no-fund && npm run build -- --base=/__MED_BASE__/
 
 # --- Backend : reconstruit depuis les sources (l'image officielle n'existe qu'en amd64) ---
-FROM python:3.12-slim-trixie AS deps
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS deps
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=src /src/apps/api/pyproject.toml /src/apps/api/README.md ./
 RUN pip install --no-cache-dir .
 
-FROM python:3.12-slim-trixie
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ARG MED_VERSION
 ENV MED_VERSION=${MED_VERSION} TZ=Europe/Paris
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
@@ -55,5 +57,11 @@ COPY run.sh /run.sh
 RUN chmod +x /run.sh
 
 WORKDIR /app
+
+# Démarrage complet (PostgreSQL, migrations, backend, nginx) : la réponse de /ping traverse nginx.
+# start_period couvre l'initialisation de la base au premier lancement.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+  CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/api/ping', timeout=4)"
+
 ENTRYPOINT []
 CMD ["/run.sh"]
