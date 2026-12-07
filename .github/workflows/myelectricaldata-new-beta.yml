@@ -164,7 +164,7 @@ jobs:
           curl -fsS --max-time 3 http://127.0.0.1:18100/ | grep -q '<div id="root"' \
             || echec "L'interface web n'est pas servie sur le port 8100."
           docker rm -f "$name" >/dev/null
-          echo "Image OK : MyElectricalData $MED_VERSION (démarrage réel vérifié)"
+          echo "Image OK : MyElectricalData $MED (démarrage réel vérifié)"
 
       # Publication désactivée sur ce fork : nécessite le secret DOCKERHUB_TOKEN (compte saniho).
       # Réactiver ces deux étapes quand le secret est configuré.
