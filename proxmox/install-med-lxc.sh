@@ -31,14 +31,14 @@ fi
 
 # --- Stockage capable d'héberger le rootfs du conteneur ---
 if [ -z "$STORAGE" ]; then
-  STORAGE=$(pvesm status -content rootdir 2>/dev/null | awk 'NR > 1 && $2 == "active" {print $1; exit}')
+  STORAGE=$(pvesm status -content rootdir 2>/dev/null | awk 'NR > 1 && $3 == "active" {print $1; exit}')
 fi
 [ -n "$STORAGE" ] || { echo "ERREUR : aucun stockage rootdir actif (pvesm status -content rootdir)." >&2; exit 1; }
 
 # --- Template Debian 12 (cherché sur tous les stockages vztmpl) ---
 name=""
 tmpl=""
-for s in $(pvesm status -content vztmpl 2>/dev/null | awk 'NR > 1 && $2 == "active" {print $1}'); do
+for s in $(pvesm status -content vztmpl 2>/dev/null | awk 'NR > 1 && $3 == "active" {print $1}'); do
   name=$(pveam list "$s" 2>/dev/null | awk '/debian-12-standard/ {print $1; exit}' | xargs -r basename || true)
   if [ -n "$name" ]; then tmpl="$s:vztmpl/$name"; break; fi
 done
