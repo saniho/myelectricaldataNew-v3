@@ -1,9 +1,9 @@
 name: "MyElectricalData new"
 version: "2.24.1"
-image: "marlboro62/{arch}-myelectricaldata-new"
+image: "saniho/{arch}-myelectricaldata-new"
 slug: "myelectricaldata_new"
 description: "Mode client MyElectricalData new : interface web, synchro Linky/Tempo et PostgreSQL intégrés"
-url: "https://github.com/Marlboro62/hassio-addons/tree/master/myelectricaldata_new"
+url: "https://github.com/saniho/myelectricaldataNew-v3/tree/master/myelectricaldata_new"
 arch:
   - aarch64
   - amd64

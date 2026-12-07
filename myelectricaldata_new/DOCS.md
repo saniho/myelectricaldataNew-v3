@@ -70,7 +70,7 @@ La base PostgreSQL et les secrets sont dans le dossier `/data` de l'add-on, incl
 
 - La première ligne du **Journal** indique la version amont utilisée.
 - Activez l'option `debug` pour plus de détails.
-- Les problèmes liés à l'add-on se signalent sur [ce dépôt](https://github.com/Marlboro62/hassio-addons/issues).
+- Les problèmes liés à l'add-on se signalent sur [ce dépôt](https://github.com/saniho/myelectricaldataNew-v3/issues).
 - Les problèmes liés à MyElectricalData lui-même se signalent sur [myelectricaldata_new](https://github.com/MyElectricalData/myelectricaldata_new/issues).
 
 ## Période d'analyse

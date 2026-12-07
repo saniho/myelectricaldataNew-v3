@@ -1,14 +1,10 @@
-Cet add-on est développé sur mon temps libre, par passion pour la domotique. S'il vous rend service, un café via l'un des boutons ci-dessous fait toujours plaisir ☕
-
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d32f2f?logo=buymeacoffee&logoColor=white&style=flat)](https://buymeacoffee.com/marlboro62) [![Ko-fi](https://img.shields.io/badge/Ko--fi-ff5e5b?logo=kofi&logoColor=white&style=flat)](https://ko-fi.com/M4M2QL45X)
-
-Vos retours sont tout aussi précieux : bugs, idées ou améliorations, n'hésitez pas à [ouvrir une issue](https://github.com/Marlboro62/hassio-addons/issues).
+Fork de l'add-on de [Marlboro62](https://github.com/Marlboro62/hassio-addons), repris après l'arrêt du développement d'origine. Vos retours sont les bienvenus : [ouvrir une issue](https://github.com/saniho/myelectricaldataNew-v3/issues).
 
 # MyElectricalData new
 
 Add-on **non officiel**, **pour amd64 et Raspberry Pi 4 ou 5** (aarch64, HAOS 64 bits), qui fait tourner le **mode client** de [MyElectricalData new](https://github.com/MyElectricalData/myelectricaldata_new) dans Home Assistant.
 
-🎮 **[Essayer la démo en ligne](https://marlboro62.github.io/hassio-addons/demo/)** : l'interface complète avec des données fictives, sans rien installer.
+🎮 **[Essayer la démo en ligne](https://marlboro62.github.io/hassio-addons/demo/)** (démo d'origine) : l'interface complète avec des données fictives, sans rien installer.
 
 - Interface web MyElectricalData (consommation, production, Tempo, EcoWatt, offres)
 - Accessible depuis la barre latérale de Home Assistant (option « Afficher dans la barre latérale » de l'onglet Infos), y compris à distance, sans ouvrir le port 8100
@@ -26,8 +22,8 @@ Add-on **non officiel**, **pour amd64 et Raspberry Pi 4 ou 5** (aarch64, HAOS 64
 - Architecture : amd64 et aarch64 (Raspberry Pi 4 ou 5 avec HAOS 64 bits, 2 Go de RAM minimum). La version Raspberry est récente : vos retours sont les bienvenus
 - Statut : stable, suit les versions publiées par le projet MyElectricalData
 - Numéro de version : par exemple `2.4.4.2` = version amont `2.4.4` de MyElectricalData, suivie d'une révision propre à l'add-on
-- Version bêta : les nouveautés sont d'abord testées dans l'add-on « MyElectricalData New Beta ». Pour l'essayer, ajoutez le dépôt `https://github.com/Marlboro62/hassio-addons#test-myelectricaldata-new` (interface sur le port 8101, installable à côté de la version stable)
-- Maintenu par Marlboro62, sans lien officiel avec l'équipe MyElectricalData
+- Version bêta : les nouveautés sont d'abord testées dans l'add-on « MyElectricalData New Beta ». Pour l'essayer, ajoutez le dépôt `https://github.com/saniho/myelectricaldataNew-v3#test-myelectricaldata-new` (interface sur le port 8101, installable à côté de la version stable)
+- Fork maintenu par saniho, sans lien officiel avec l'équipe MyElectricalData ; add-on d'origine : [Marlboro62/hassio-addons](https://github.com/Marlboro62/hassio-addons)
 
 ## Avant de commencer
 

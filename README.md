@@ -1,91 +1,27 @@
-# 📢 Arrêt du développement de MyElectricalData new (add-on, script LXC, cartes, Grafana)
+# Add-ons Home Assistant (fork de Marlboro62/hassio-addons)
 
-Bonjour à tous,
-
-Je mets fin au développement public de cet écosystème à partir du **07/12/2026**. Les dépôts seront archivés à cette date : ils resteront lisibles et installables, mais ne recevront plus de mises à jour ni de support.
-
-## Pourquoi
-
-Ce projet me prend beaucoup de temps, et je préfère arrêter proprement plutôt que de laisser les choses se dégrader.
-
-Il y a aussi une raison de fond : **maintenir deux add-ons pour le même client MyElectricalData V2 n'a pas de sens pour les utilisateurs.** 
-
-Les retours, les correctifs et le support se dispersent entre deux dépôts, personne ne sait lequel installer, et le travail est fait en double. 
-
-## Ce que ça change pour vous
-
-- L'add-on installé continue de fonctionner tant que MyElectricalData et la passerelle ne changent pas d'API. Je ne pourrai pas corriger les problèmes qui apparaîtront ensuite.
-- Les cartes Lovelace (Linky, Appareils, Solaire, Onduleur UPS), le dashboard Grafana et le script LXC Proxmox restent en ligne en l'état, sans support.
-
-## Quelles alternatives
-
-- **Add-on Home Assistant** : l'add-on d'alexbelgium propose maintenant le client MyElectricalData V2 → [enedisgateway2mqtt](https://github.com/alexbelgium/hassio-addons/tree/master/enedisgateway2mqtt)
-- **Client V2 en direct** : [documentation du client local](https://myelectricaldata.github.io/myelectricaldata_new/local-client/)
-- **Bugs de MyElectricalData lui-même** : [GitHub de MyElectricalData](https://github.com/MyElectricalData/myelectricaldata_new)
-
-## Calendrier
-
-| Date | Ce qui se passe |
-|---|---|
-| Jusqu'au **12/12/2026** | Uniquement des mises à jour de sécurité ou bloquantes, sans nouvelle fonction |
-| À partir du **13/12/2026** | Archivage des dépôts |
-
-Merci à tous ceux qui ont testé, signalé des bugs et partagé leurs retours, et merci à m4dm4rtig4n pour MyElectricalData et pour la confiance accordée.
-
-
-
-<p>
-  ☕ <strong>Si ces add-ons vous sont utiles, vous pouvez soutenir le projet :</strong>
-</p>
-
-<div style="white-space: nowrap; line-height: 0;">
-  <a
-    href="https://www.buymeacoffee.com/Marlboro62"
-    target="_blank"
-    rel="noopener noreferrer"
-    style="display: inline-block; text-decoration: none; vertical-align: middle;"
-  ><img
-    src="https://img.buymeacoffee.com/button-api/?text=Offrir%20un%20caf%C3%A9&emoji=%E2%98%95&slug=Marlboro62&button_colour=FF5F5F&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00"
-    alt="Offrir un café sur Buy Me a Coffee"
-    height="45"
-    style="display: block; border: 0;"
-  ></a>&nbsp;&nbsp;<a
-    href="https://ko-fi.com/M4M2QL45X"
-    target="_blank"
-    rel="noopener noreferrer"
-    style="display: inline-block; text-decoration: none; vertical-align: middle;"
-  ><img
-    src="https://storage.ko-fi.com/cdn/kofi6.png?v=6"
-    alt="Soutenir le projet sur Ko-fi"
-    height="45"
-    style="display: block; border: 0;"
-  ></a>
-</div>
-
-# Add-ons Home Assistant de Marlboro62
-
-[![MyElectricalData new](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FMarlboro62%2Fhassio-addons%2Fmaster%2Fmyelectricaldata_new%2Fconfig.yaml&query=%24.version&label=MyElectricalData%20new&color=41BDF5)](https://github.com/Marlboro62/hassio-addons/tree/master/myelectricaldata_new)
-[![Bêta](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FMarlboro62%2Fhassio-addons%2Ftest-myelectricaldata-new%2Fmyelectricaldata_new%2Fconfig.yaml&query=%24.version&label=b%C3%AAta&color=orange)](https://github.com/Marlboro62/hassio-addons/tree/test-myelectricaldata-new/myelectricaldata_new)
+[![MyElectricalData new](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fsaniho%2FmyelectricaldataNew-v3%2Fmaster%2Fmyelectricaldata_new%2Fconfig.yaml&query=%24.version&label=MyElectricalData%20new&color=41BDF5)](https://github.com/saniho/myelectricaldataNew-v3/tree/master/myelectricaldata_new)
+[![Bêta](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fsaniho%2FmyelectricaldataNew-v3%2Ftest-myelectricaldata-new%2Fmyelectricaldata_new%2Fconfig.yaml&query=%24.version&label=b%C3%AAta&color=orange)](https://github.com/saniho/myelectricaldataNew-v3/tree/test-myelectricaldata-new/myelectricaldata_new)
 [![Add-on Home Assistant](https://img.shields.io/badge/Home%20Assistant-add--on-41BDF5.svg)](https://www.home-assistant.io/addons/)
-[![Architectures](https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-41BDF5.svg)](https://github.com/Marlboro62/hassio-addons/blob/master/myelectricaldata_new/config.yaml)
-[![Licence](https://img.shields.io/github/license/Marlboro62/hassio-addons)](LICENSE)
+[![Architectures](https://img.shields.io/badge/arch-amd64%20%7C%20aarch64-41BDF5.svg)](https://github.com/saniho/myelectricaldataNew-v3/blob/master/myelectricaldata_new/config.yaml)
+[![Licence](https://img.shields.io/github/license/saniho/myelectricaldataNew-v3)](LICENSE)
+[![Build bêta](https://img.shields.io/github/actions/workflow/status/saniho/myelectricaldataNew-v3/myelectricaldata-new-beta.yml?branch=master&label=build%20b%C3%AAta)](https://github.com/saniho/myelectricaldataNew-v3/actions/workflows/myelectricaldata-new-beta.yml)
 
-[![Build stable](https://img.shields.io/github/actions/workflow/status/Marlboro62/hassio-addons/myelectricaldata-new-stable.yml?branch=master&label=build%20stable)](https://github.com/Marlboro62/hassio-addons/actions/workflows/myelectricaldata-new-stable.yml)
-[![Build bêta](https://img.shields.io/github/actions/workflow/status/Marlboro62/hassio-addons/myelectricaldata-new-beta.yml?branch=master&label=build%20b%C3%AAta)](https://github.com/Marlboro62/hassio-addons/actions/workflows/myelectricaldata-new-beta.yml)
-[![Téléchargements amd64](https://img.shields.io/docker/pulls/marlboro62/amd64-myelectricaldata-new?label=pulls%20amd64)](https://hub.docker.com/r/marlboro62/amd64-myelectricaldata-new)
-[![Téléchargements aarch64](https://img.shields.io/docker/pulls/marlboro62/aarch64-myelectricaldata-new?label=pulls%20aarch64)](https://hub.docker.com/r/marlboro62/aarch64-myelectricaldata-new)
-[![Activité des commits](https://img.shields.io/github/commit-activity/y/Marlboro62/hassio-addons)](https://github.com/Marlboro62/hassio-addons/commits/master)
-[![Forum HACF](https://img.shields.io/badge/forum-HACF-green.svg)](https://forum.hacf.fr/t/84567)
+Ce dépôt est un fork de [Marlboro62/hassio-addons](https://github.com/Marlboro62/hassio-addons), repris après l'arrêt du développement public annoncé par Marlboro62 le 07/12/2026. Il reste attaché au projet amont [MyElectricalData new](https://github.com/MyElectricalData/myelectricaldata_new), dont il suit les releases.
 
-Add-ons non officiels, maintenus par Marlboro62.
+Ce qui change par rapport à l'original :
+
+- l'add-on v1 (`enedisgateway2mqtt`) et l'import de son historique (`import_v1`) ont été retirés ;
+- les correctifs locaux sont renumérotés (`01-` à `06-`) et rejoués sur MyElectricalData **2.24.1** ;
+- la CI construit les images amd64/aarch64 et **démarre réellement le conteneur** (PostgreSQL, migrations, backend, nginx) à chaque exécution ; la publication sur Docker Hub est désactivée en attendant le secret `DOCKERHUB_TOKEN`.
 
 | Add-on | Description |
 | --- | --- |
-| [MyElectricalData new](https://github.com/Marlboro62/hassio-addons/tree/master/myelectricaldata_new) | Mode client de [MyElectricalData new](https://github.com/MyElectricalData/myelectricaldata_new) : interface web, synchro Linky/Tempo, PostgreSQL intégré. |
+| [MyElectricalData new](myelectricaldata_new) | Mode client de [MyElectricalData new](https://github.com/MyElectricalData/myelectricaldata_new) : interface web, synchro Linky/Tempo, PostgreSQL intégré. |
 
 ## 🧩 Fait partie de l'écosystème MyElectricalData new
 
-Ces projets sont **non officiels**, maintenus par Marlboro62, sans lien avec l'équipe MyElectricalData. Ils s'appuient sur le [mode client de MyElectricalData new](https://github.com/MyElectricalData/myelectricaldata_new), relié à la passerelle [www.v2.myelectricaldata.fr](https://www.v2.myelectricaldata.fr).
+Ces projets sont **non officiels**, sans lien avec l'équipe MyElectricalData. Ils s'appuient sur le [mode client de MyElectricalData new](https://github.com/MyElectricalData/myelectricaldata_new), relié à la passerelle [www.v2.myelectricaldata.fr](https://www.v2.myelectricaldata.fr). Ils restent ceux de Marlboro62, non repris par ce fork.
 
 | Projet | Rôle |
 | --- | --- |
@@ -101,20 +37,20 @@ Ces projets sont **non officiels**, maintenus par Marlboro62, sans lien avec l'�
 
 En un clic : ouvre Home Assistant et propose d'ajouter le dépôt.
 
-[![Ajouter le dépôt stable à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FMarlboro62%2Fhassio-addons) version stable
+[![Ajouter le dépôt stable à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fsaniho%2FmyelectricaldataNew-v3) version stable
 
-[![Ajouter le dépôt bêta à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FMarlboro62%2Fhassio-addons%23test-myelectricaldata-new) version bêta (facultatif)
+[![Ajouter le dépôt bêta à Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fsaniho%2FmyelectricaldataNew-v3%23test-myelectricaldata-new) version bêta (facultatif)
 
 Ou à la main, dans Home Assistant : **Paramètres → Applications → Boutique → ⋮ → Dépôts**, puis ajouter :
 
-- `https://github.com/Marlboro62/hassio-addons` : version stable, add-on « MyElectricalData new » ;
-- `https://github.com/Marlboro62/hassio-addons#test-myelectricaldata-new` (facultatif) : version bêta, add-on « MyElectricalData New Beta ».
+- `https://github.com/saniho/myelectricaldataNew-v3` : version stable, add-on « MyElectricalData new » ;
+- `https://github.com/saniho/myelectricaldataNew-v3#test-myelectricaldata-new` (facultatif) : version bêta, add-on « MyElectricalData New Beta ».
 
-À l'origine, ce dépôt est un fork de [alexbelgium/hassio-addons](https://github.com/alexbelgium/hassio-addons), allégé pour ne garder que ces add-ons.
+> **Publication des images** : la CI construit et vérifie les images sans les envoyer sur Docker Hub. Tant que le secret `DOCKERHUB_TOKEN` n'est pas configuré, la boutique ne peut donc pas télécharger l'add-on ; dans ce cas, construisez l'image localement (`docker build myelectricaldata_new`).
 
 ## Quelle version installer ?
 
-Si vous ajoutez les deux dépôts, la boutique affiche deux sections : « Add-ons Marlboro62 » (version stable) et « Marlboro62 – branche de test (MyElectricalData New Beta) ».
+Si vous ajoutez les deux dépôts, la boutique affiche deux sections : la stable et la branche de test (MyElectricalData New Beta).
 
 | | MyElectricalData new | MyElectricalData New Beta |
 | --- | --- | --- |
@@ -124,9 +60,3 @@ Si vous ajoutez les deux dépôts, la boutique affiche deux sections : « Add-on
 | Données | base propre à l'add-on | base séparée |
 
 Les deux peuvent être installés côte à côte, mais **évitez de les faire tourner en même temps en continu** : ils utilisent le même compte et se partagent le quota journalier de la passerelle. Pour la plupart des utilisateurs, la version stable suffit.
-
-## Soutenir
-
-Si ces add-ons vous font gagner du temps ou vous rendent service, vous pouvez soutenir leur développement :
-
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d32f2f?logo=buymeacoffee&logoColor=white&style=flat)](https://buymeacoffee.com/marlboro62) [![Ko-fi](https://img.shields.io/badge/Ko--fi-ff5e5b?logo=kofi&logoColor=white&style=flat)](https://ko-fi.com/M4M2QL45X)
