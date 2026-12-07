@@ -7,7 +7,8 @@
 #   CHANGELOG…), sauf config.yaml dont seule la version change, et README.md ;
 # - la démo est reconstruite, l'issue « Bêta … à tester » est fermée.
 #
-# Prérequis : secret DOCKERHUB_TOKEN (jeton Docker Hub en lecture/écriture du compte marlboro62).
+# Désactivé sur ce fork : la promotion recopie des images Docker Hub, ce qui nécessite le
+# secret DOCKERHUB_TOKEN (compte saniho). Retirer « if: false » sur le job promote pour réactiver.
 name: "MyElectricalData new : stable"
 
 on:
@@ -32,6 +33,8 @@ env:
 
 jobs:
   promote:
+    # Désactivé sur ce fork (pas de DOCKERHUB_TOKEN) : ce job est ignoré.
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -61,16 +64,16 @@ jobs:
       - name: Connexion à Docker Hub
         uses: docker/login-action@v3
         with:
-          username: marlboro62
+          username: saniho
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Recopier les images bêta sous le nom stable
         run: |
           for arch in amd64 aarch64; do
             docker buildx imagetools create \
-              -t "marlboro62/$arch-myelectricaldata-new:$VERSION" \
-              "marlboro62/$arch-myelectricaldata-new-beta:$VERSION"
-            docker manifest inspect "marlboro62/$arch-myelectricaldata-new:$VERSION" >/dev/null
+              -t "saniho/$arch-myelectricaldata-new:$VERSION" \
+              "saniho/$arch-myelectricaldata-new-beta:$VERSION"
+            docker manifest inspect "saniho/$arch-myelectricaldata-new:$VERSION" >/dev/null
             echo "$arch : OK"
           done
 

@@ -10,7 +10,9 @@
 # des bêtas précédentes encore ouvertes sont fermées).
 # Si un correctif de patches/ ne s'applique plus, la construction échoue et rien n'est publié.
 #
-# Prérequis : secret DOCKERHUB_TOKEN (jeton Docker Hub en lecture/écriture du compte marlboro62).
+# Publication désactivée sur ce fork : les images ne sont ni envoyées sur Docker Hub ni
+# promues (voir les étapes commentées et le job publish ignoré). Réactivation : secret
+# DOCKERHUB_TOKEN du compte saniho + retirer « if: false » du job publish.
 name: "MyElectricalData new : bêta"
 
 on:
@@ -41,9 +43,12 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BRANCH: test-myelectricaldata-new
+  # Ce fork n'a pas de branche bêta tant que la publication est désactivée : tout est construit
+  # et vérifié depuis master. La branche test-myelectricaldata-new reprendra son rôle si la
+  # publication est réactivée.
+  BRANCH: master
   ADDON_DIR: myelectricaldata_new
-  IMAGE: marlboro62/{arch}-myelectricaldata-new-beta
+  IMAGE: saniho/{arch}-myelectricaldata-new-beta
   UPSTREAM: MyElectricalData/myelectricaldata_new
 
 jobs:
@@ -123,23 +128,60 @@ jobs:
             test -s /var/www/med/index.html
             test -s /etc/nginx/conf.d/med.conf
             test -x /run.sh
-            test -s /app/entrypoint.sh
-            echo "Image OK : MyElectricalData $MED_VERSION"'
+            test -s /app/entrypoint.sh'
 
-      - name: Connexion à Docker Hub
-        if: ${{ !inputs.dry_run }}
-        uses: docker/login-action@v3
-        with:
-          username: marlboro62
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          # Démarrage réel : PostgreSQL initialisé, migrations appliquées, backend et nginx.
+          # Un correctif qui casse run.sh, les migrations ou le démarrage du backend ne doit pas
+          # être publié : le contrôle statique ci-dessus ne le verrait pas.
+          name="med-verif-$RANDOM"
+          data=$(mktemp -d)
+          cat > "$data/options.json" <<'JSON'
+          {"med_client_id":"cli_verification","med_client_secret":"secret_verification","med_api_url":"https://www.v2.myelectricaldata.fr/api","debug":false,"periode_analyse":"defaut","periode_debut":"1/9","grafana_password":""}
+          JSON
+          docker run -d --name "$name" -v "$data:/data" -p 127.0.0.1:18100:8100 "$TAG" >/dev/null
+          echec() {
+            echo "::error::$1"
+            echo "--- logs du conteneur ---"
+            docker logs "$name" 2>&1 | tail -80
+            docker rm -f "$name" >/dev/null 2>&1 || true
+            exit 1
+          }
+          reponse=""
+          for _ in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null)" = "true" ] \
+              || echec "Le conteneur s'est arrêté pendant le démarrage."
+            reponse=$(curl -fsS --max-time 3 http://127.0.0.1:18100/api/ping 2>/dev/null || true)
+            [ -n "$reponse" ] && break
+            sleep 2
+          done
+          case "$reponse" in
+            *'"ok"'*) ;;
+            *) echec "Le backend ne répond pas sur /api/ping : $reponse" ;;
+          esac
+          curl -fsS --max-time 3 http://127.0.0.1:18100/ | grep -q '<div id="root"' \
+            || echec "L'interface web n'est pas servie sur le port 8100."
+          docker rm -f "$name" >/dev/null
+          echo "Image OK : MyElectricalData $MED_VERSION (démarrage réel vérifié)"
 
-      - name: Envoyer l'image
-        if: ${{ !inputs.dry_run }}
-        run: docker push "$TAG"
+      # Publication désactivée sur ce fork : nécessite le secret DOCKERHUB_TOKEN (compte saniho).
+      # Réactiver ces deux étapes quand le secret est configuré.
+      # - name: Connexion à Docker Hub
+      #   if: ${{ !inputs.dry_run }}
+      #   uses: docker/login-action@v3
+      #   with:
+      #     username: saniho
+      #     password: ${{ secrets.DOCKERHUB_TOKEN }}
+      #
+      # - name: Envoyer l'image
+      #   if: ${{ !inputs.dry_run }}
+      #   run: docker push "$TAG"
 
+  # Publication désactivée sur ce fork (voir ci-dessus) : la construction et le démarrage réel
+  # restent vérifiés à chaque exécution, mais rien n'est envoyé sur Docker Hub.
   publish:
     needs: [check, build]
-    if: ${{ needs.check.outputs.go == 'true' && !inputs.dry_run }}
+    # Publication désactivée sur ce fork (pas de DOCKERHUB_TOKEN) : cette job est ignorée.
+    if: false
     runs-on: ubuntu-latest
     env:
       MED: ${{ needs.check.outputs.med }}

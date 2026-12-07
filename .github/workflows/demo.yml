@@ -1,5 +1,7 @@
-# Publie la démo de l'interface MyElectricalData new sur GitHub Pages :
-# https://marlboro62.github.io/hassio-addons/demo/
+# Publie la démo de l'interface MyElectricalData new sur GitHub Pages.
+# Désactivé sur ce fork : l'étape « Extraire l'interface » tire l'image publiée par Marlboro62
+# (marlboro62/amd64-myelectricaldata-new:<version>), qui n'existe pas pour les versions de ce fork.
+# Réactiver quand les images sont publiées sous saniho/... (secret DOCKERHUB_TOKEN).
 # L'interface est reprise telle quelle de l'image Docker de l'add-on stable,
 # puis la couche de simulation (dossier demo/) y est ajoutée.
 # La démo du thème Home Assistant (dossier themes/) est publiée à côté :
@@ -27,6 +29,8 @@ concurrency:
 
 jobs:
   build:
+    # Désactivé sur ce fork (voir l'en-tête) : ce job est ignoré.
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
