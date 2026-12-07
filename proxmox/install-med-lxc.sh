@@ -15,9 +15,10 @@ CTID="${CTID:-200}"
 STORAGE="${STORAGE:-}"
 BRIDGE="${BRIDGE:-vmbr0}"
 DISK="${DISK:-8}"
-MEM="${MEM:-2048}"
+MEM="${MEM:-4096}"
 CORES="${CORES:-2}"
 IP="${IP:-dhcp}"
+CT_HOSTNAME="${CT_HOSTNAME:-med-test}"
 UNPRIVILEGED="${UNPRIVILEGED:-0}"
 REPO_RAW="https://raw.githubusercontent.com/saniho/myelectricaldataNew-v3/master"
 
@@ -34,23 +35,28 @@ if [ -z "$STORAGE" ]; then
 fi
 [ -n "$STORAGE" ] || { echo "ERREUR : aucun stockage rootdir actif (pvesm status -content rootdir)." >&2; exit 1; }
 
-# --- Template Debian 12 ---
-name=$(pveam list "$STORAGE" 2>/dev/null | awk '/debian-12-standard/ {print $1; exit}' | xargs -r basename || true)
-if [ -z "$name" ]; then
+# --- Template Debian 12 (cherché sur tous les stockages vztmpl) ---
+name=""
+tmpl=""
+for s in $(pvesm status -content vztmpl 2>/dev/null | awk 'NR > 1 && $2 == "active" {print $1}'); do
+  name=$(pveam list "$s" 2>/dev/null | awk '/debian-12-standard/ {print $1; exit}' | xargs -r basename || true)
+  if [ -n "$name" ]; then tmpl="$s:vztmpl/$name"; break; fi
+done
+if [ -z "$tmpl" ]; then
   echo "Téléchargement du template Debian 12 sur $STORAGE..."
   pveam update >/dev/null
   name=$(pveam available --section system | awk '/debian-12-standard/ {print $1}' | tail -1)
   [ -n "$name" ] || { echo "ERREUR : template debian-12 introuvable." >&2; exit 1; }
   pveam download "$STORAGE" "$name" >/dev/null
+  tmpl="$STORAGE:vztmpl/$name"
 fi
-tmpl="$STORAGE:vztmpl/$name"
 
 # --- Création du conteneur ---
 features="nesting=1"
 [ "$UNPRIVILEGED" = 1 ] && features="nesting=1,keyctl=1"
 echo "Création du LXC $CTID ($tmpl, stockage $STORAGE, IP $IP)..."
 pct create "$CTID" "$tmpl" \
-  --hostname med \
+  --hostname "$CT_HOSTNAME" \
   --ostype debian \
   --unprivileged "$UNPRIVILEGED" \
   --features "$features" \
