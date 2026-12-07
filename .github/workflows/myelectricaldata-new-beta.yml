@@ -135,6 +135,9 @@ jobs:
           # être publié : le contrôle statique ci-dessus ne le verrait pas.
           name="med-verif-$RANDOM"
           data=$(mktemp -d)
+          # mktemp crée un répertoire 700 appartenant au runner : le user postgres du
+          # conteneur ne pourrait pas accéder à /data (initdb : Permission denied).
+          chmod 777 "$data"
           cat > "$data/options.json" <<'JSON'
           {"med_client_id":"cli_verification","med_client_secret":"secret_verification","med_api_url":"https://www.v2.myelectricaldata.fr/api","debug":false,"periode_analyse":"defaut","periode_debut":"1/9","grafana_password":""}
           JSON
