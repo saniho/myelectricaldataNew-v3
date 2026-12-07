@@ -46,7 +46,7 @@ index dc45b77..ea63be6 100644
          pdl.activation_date = parsed["activation_date"]
      logger.info(
 diff --git a/apps/api/src/services/exporters/base.py b/apps/api/src/services/exporters/base.py
-index bdfe4c3..a6c3fa3 100644
+index efbd242..8c96aa3 100644
 --- a/apps/api/src/services/exporters/base.py
 +++ b/apps/api/src/services/exporters/base.py
 @@ -20,6 +20,7 @@ from .tariff import (
@@ -71,7 +71,7 @@ index bdfe4c3..a6c3fa3 100644
  
      async def _get_hp_hc_summary(self, db: AsyncSession, pdl: str, today: date) -> dict[str, float] | None:
 diff --git a/apps/api/src/services/exporters/tariff.py b/apps/api/src/services/exporters/tariff.py
-index 672914c..f1fd6bb 100644
+index 0b4c65f..593d154 100644
 --- a/apps/api/src/services/exporters/tariff.py
 +++ b/apps/api/src/services/exporters/tariff.py
 @@ -13,6 +13,13 @@ Formats de offpeak_hours rencontrés en base :
@@ -197,7 +197,7 @@ index 672914c..f1fd6bb 100644
          for seg_start, seg_end in segments:
              # le créneau peut déborder après minuit (23h30 + 60 min) : on compare aussi à la plage du lendemain
 diff --git a/apps/api/src/services/sync.py b/apps/api/src/services/sync.py
-index c6c8b84..f7973c6 100644
+index ababba0..c035363 100644
 --- a/apps/api/src/services/sync.py
 +++ b/apps/api/src/services/sync.py
 @@ -23,6 +23,7 @@ from ..models.ecowatt import EcoWatt
@@ -208,7 +208,7 @@ index c6c8b84..f7973c6 100644
  from .custom_offers import CUSTOM_PROVIDER_ID, is_custom_provider
  from .upsert import ENERGY_KEY, conflict_target, daily_index_target, dialect_insert, index_exists, is_sqlite
  from ..models.client_mode import (
-@@ -193,10 +194,11 @@ class SyncService:
+@@ -233,10 +234,11 @@ class SyncService:
              pdl.activation_date = activation_date
          # Parse offpeak_hours
          offpeak = remote.get("offpeak_hours")
@@ -685,7 +685,7 @@ index 0000000..430b4da
 +  )
 +}
 diff --git a/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts b/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts
-index 878c105..66efd54 100644
+index 5d94d72..40a2b69 100644
 --- a/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts
 +++ b/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts
 @@ -1,6 +1,6 @@
@@ -720,7 +720,7 @@ index 878c105..66efd54 100644
          allReadings.push({
            date: apiDateTime,
 diff --git a/apps/web/src/pages/ConsumptionKwh/hooks/useConsumptionCalcs.ts b/apps/web/src/pages/ConsumptionKwh/hooks/useConsumptionCalcs.ts
-index 3bd27f0..590950f 100644
+index 4e1456a..635404e 100644
 --- a/apps/web/src/pages/ConsumptionKwh/hooks/useConsumptionCalcs.ts
 +++ b/apps/web/src/pages/ConsumptionKwh/hooks/useConsumptionCalcs.ts
 @@ -1,6 +1,6 @@
@@ -731,7 +731,7 @@ index 3bd27f0..590950f 100644
  import { useDatePreferencesStore } from '@/stores/datePreferencesStore'
  import { getIntervalLength, getReadings, getUnit, hasReadings, readingEnergyWh, readingHours } from '@/utils/enedisMeasure'
  import type { MeasureReading } from '@/types/api'
-@@ -556,7 +556,9 @@ export function useConsumptionCalcs({
+@@ -558,7 +558,9 @@ export function useConsumptionCalcs({
        return []
      }
  
@@ -742,7 +742,7 @@ index 3bd27f0..590950f 100644
      const queryCache = queryClient.getQueryCache()
      const allDetailQueries = queryCache.findAll({
        queryKey: ['consumptionDetail', selectedPDL],
-@@ -589,7 +591,7 @@ export function useConsumptionCalcs({
+@@ -591,7 +593,7 @@ export function useConsumptionCalcs({
          const hour = apiDateTime.getHours()
          const minute = apiDateTime.getMinutes()
          // Part HC au prorata des minutes du créneau (plage HC qui commence ou finit dans le créneau)
@@ -751,7 +751,7 @@ index 3bd27f0..590950f 100644
  
          allReadings.push({
            date: apiDateTime,
-@@ -640,7 +642,7 @@ export function useConsumptionCalcs({
+@@ -642,7 +644,7 @@ export function useConsumptionCalcs({
      }).filter(p => p.totalKwh > 0)
  
      return result
@@ -760,7 +760,7 @@ index 3bd27f0..590950f 100644
  
    // Calculate monthly HC/HP data for each rolling year period
    const monthlyHcHpByYear = useMemo(() => {
-@@ -648,7 +650,9 @@ export function useConsumptionCalcs({
+@@ -650,7 +652,9 @@ export function useConsumptionCalcs({
        return []
      }
  
@@ -771,7 +771,7 @@ index 3bd27f0..590950f 100644
      const queryCache = queryClient.getQueryCache()
      const allDetailQueries = queryCache.findAll({
        queryKey: ['consumptionDetail', selectedPDL],
-@@ -680,7 +684,7 @@ export function useConsumptionCalcs({
+@@ -682,7 +686,7 @@ export function useConsumptionCalcs({
          const hour = apiDateTime.getHours()
          const minute = apiDateTime.getMinutes()
          // Part HC au prorata des minutes du créneau (plage HC qui commence ou finit dans le créneau)
@@ -780,7 +780,7 @@ index 3bd27f0..590950f 100644
  
          allReadings.push({ date: apiDateTime, energyKwh, hcShare })
        })
-@@ -751,7 +755,7 @@ export function useConsumptionCalcs({
+@@ -755,7 +759,7 @@ export function useConsumptionCalcs({
      }).filter(p => p.months.length >= 12)
  
      return result

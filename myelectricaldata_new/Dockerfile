@@ -1,4 +1,4 @@
-ARG MED_VERSION=2.22.0
+ARG MED_VERSION=2.24.1
 
 # --- Sources officielles de la version suivie (une seule fois, sur la machine de build) ---
 FROM --platform=$BUILDPLATFORM alpine:3.20 AS src

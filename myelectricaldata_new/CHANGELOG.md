@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.24.1
+
+- MyElectricalData 2.24.1 (2.22.1 à 2.24.1) : PDL en production seule sans synchro ni export de consommation (issue amont #234), reprise du planificateur sous verrou et erreurs de passerelle typées (#235), repli sur la courbe de charge dans la carte Linky (#238), page MQTT listant les topics réellement publiés (#224), aperçu de la période d'analyse (#240). Les 6 correctifs de la série ont été rejoués sur cette version.
+
 ## 2.22.0
 
 - MyElectricalData 2.22.0 (2.20.1, 2.21.0, 2.22.0) : carte Linky, mois et semaine comparés à période équivalente (issue amont #244) ; côté passerelle, spec OpenAPI filtrée, prévision de production en cache, mesure de latence. Correctifs de la bêta conservés.

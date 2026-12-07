@@ -1,31 +1,8 @@
-From e0bc5d3309e16130c20655ff5cb82d2413685760 Mon Sep 17 00:00:00 2001
-From: Marlboro62 <195607976+Marlboro62@users.noreply.github.com>
-Date: Fri, 13 Nov 2026 21:06:14 +0000
-Subject: [PATCH 2/2] =?UTF-8?q?fix(sync):=20l'offre=20choisie=20garde=20so?=
- =?UTF-8?q?n=20option=20tarifaire=20apr=C3=A8s=20un=20red=C3=A9marrage?=
-MIME-Version: 1.0
-Content-Type: text/plain; charset=UTF-8
-Content-Transfer-Encoding: 8bit
-
-Au démarrage, la synchro des PDL recopiait l'option de la passerelle
-(souvent BASE) sur un PDL dont l'offre choisie est HC/HP : l'export HA
-passait en BASE et ne trouvait plus de prix (« No prices found in offer »),
-jusqu'à une nouvelle sélection de l'offre. L'offre choisie, du catalogue
-comme aux prix saisis, fixe maintenant l'option, comme à sa sélection
-(issue hassio-addons#48).
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01EzrPxe6qXk5VAyNcnhyntt
----
- apps/api/src/services/sync.py             | 14 ++++++-----
- apps/api/tests/unit/test_custom_offers.py | 29 +++++++++++++++++++++--
- 2 files changed, 35 insertions(+), 8 deletions(-)
-
 diff --git a/apps/api/src/services/sync.py b/apps/api/src/services/sync.py
-index 5d4d041..9cf2c4b 100644
+index c035363..24a416d 100644
 --- a/apps/api/src/services/sync.py
 +++ b/apps/api/src/services/sync.py
-@@ -182,12 +182,12 @@ class SyncService:
+@@ -207,12 +207,12 @@ class SyncService:
          self.db = db
          self.adapter = get_med_adapter()
  
@@ -41,7 +18,7 @@ index 5d4d041..9cf2c4b 100644
              return None
          return str(offer.offer_type)
  
-@@ -195,10 +195,12 @@ class SyncService:
+@@ -220,10 +220,12 @@ class SyncService:
          """Recopie sur un PDL local les champs servis par la passerelle (PDL du compte ou partagé)."""
          pdl.name = remote.get("name", pdl.name)
          pdl.subscribed_power = remote.get("subscribed_power")
@@ -101,6 +78,3 @@ index 428ec5e..f4d82b6 100644
 +
 +    options = {p.usage_point_id: p.pricing_option for p in (await db.execute(select(PDL))).scalars()}
 +    assert options == {"44444444444444": "HC_HP", "55555555555555": "HC_HP"}
--- 
-2.43.0
-

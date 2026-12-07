@@ -1,5 +1,5 @@
 diff --git a/apps/api/src/adapters/myelectricaldata.py b/apps/api/src/adapters/myelectricaldata.py
-index 2ce12a2..3c767eb 100644
+index c414bc0..706ccc7 100644
 --- a/apps/api/src/adapters/myelectricaldata.py
 +++ b/apps/api/src/adapters/myelectricaldata.py
 @@ -50,6 +50,24 @@ class RateLimitExceededError(Exception):
@@ -27,40 +27,21 @@ index 2ce12a2..3c767eb 100644
  def _parse_retry_at(value: Any) -> datetime | None:
      if not isinstance(value, str) or not value:
          return None
-@@ -224,18 +242,23 @@ class MyElectricalDataAdapter:
-             if e.response.status_code in expected_statuses:
-                 logger.info(f"[MED] {method} {endpoint} : HTTP {e.response.status_code} (réponse attendue)")
-                 raise
-+
-+            try:
-+                error_data = e.response.json()
-+            except ValueError:
-+                # Corps non JSON (page HTML d'un 503 nginx...) : l'erreur de lecture JSON masquait le statut HTTP
+@@ -259,7 +277,11 @@ class MyElectricalDataAdapter:
+             try:
+                 error_data = e.response.json()
+             except ValueError:
+-                error_data = None
++                # Corps non JSON (page HTML d'un 503 nginx, corps vide du proxy...) : l'erreur de lecture
++                # JSON masquait le statut HTTP ; on leve un HTTPStatusError lisible (issue hassio-addons#48)
 +                gateway_error = _gateway_http_error(e)
 +                logger.error(f"[MED] {gateway_error}")
 +                raise gateway_error from e
-+
-             logger.error(f"[MED] API error: {e.response.status_code}")
-             logger.error(f"[MED] Response: {e.response.text}")
- 
-             # Try to parse error response
--            try:
--                error_data = e.response.json()
--                if "error" in error_data:
--                    raise ValueError(
--                        f"{error_data.get('error')}: {error_data.get('error_description', '')}"
--                    ) from e
--            except (KeyError, TypeError):
--                pass
-+            if isinstance(error_data, dict) and "error" in error_data:
-+                raise ValueError(
-+                    f"{error_data.get('error')}: {error_data.get('error_description', '')}"
-+                ) from e
- 
-             raise
-         except Exception as e:
+             if isinstance(error_data, dict) and "error" in error_data:
+                 message = f"{error_data.get('error')}: {error_data.get('error_description', '')}"
+                 if e.response.status_code >= 500:
 diff --git a/apps/api/src/services/sync.py b/apps/api/src/services/sync.py
-index b7d4797..cc20660 100644
+index 24a416d..6b62ca3 100644
 --- a/apps/api/src/services/sync.py
 +++ b/apps/api/src/services/sync.py
 @@ -56,8 +56,19 @@ DAILY_REFRESH_INTERVAL = timedelta(hours=6)
@@ -129,7 +110,7 @@ index b7d4797..cc20660 100644
  
  
  def _next_midnight_utc() -> datetime:
-@@ -167,8 +201,8 @@ async def get_activation_date(db: AsyncSession, usage_point_id: str, data_type:
+@@ -186,8 +220,8 @@ async def get_activation_date(db: AsyncSession, usage_point_id: str, data_type:
          activation = _parse_iso_date(parse_contract(raw).get(key))
          if activation is not None:
              return activation
@@ -140,51 +121,10 @@ index b7d4797..cc20660 100644
      result = await db.execute(select(PDL.activation_date).where(PDL.usage_point_id == usage_point_id))
      return _parse_iso_date(result.scalar_one_or_none())
  
-@@ -619,6 +653,9 @@ class SyncService:
- 
-         rate_limited = False
-         rate_limit_retry_at: datetime | None = None
-+        # PDL sans consommation (production seule, par exemple en revente totale) : aucune donnée de
-+        # consommation chez Enedis, les demander épuisait le quota de la passerelle (NO_DATA sur 2 ans)
-+        no_consumption = bool(pdl_check_result) and pdl_check_result.has_consumption is False
- 
-         # Sync contract and address first (they're small), at most once a day to spare the API quota
-         try:
-@@ -653,7 +690,11 @@ class SyncService:
-                 result["address"] = f"error: {e}"
- 
-         # Sync consumption data
--        if not rate_limited:
-+        if no_consumption:
-+            logger.debug(f"[SYNC] Skipping consumption sync for {usage_point_id} (has_consumption=False)")
-+            for key in ("consumption_daily", "consumption_detail", "max_power"):
-+                result[key] = "skipped (no consumption)"
-+        if not rate_limited and not no_consumption:
-             try:
-                 daily_count = await self._sync_consumption_daily(usage_point_id)
-                 result["consumption_daily"] = f"synced {daily_count} days"
-@@ -665,7 +706,7 @@ class SyncService:
-                 logger.warning(f"[SYNC] Failed to sync consumption daily for {usage_point_id}: {e}")
-                 result["consumption_daily"] = f"error: {e}"
- 
--        if not rate_limited:
-+        if not rate_limited and not no_consumption:
-             try:
-                 detail_count = await self._sync_consumption_detail(usage_point_id)
-                 result["consumption_detail"] = f"synced {detail_count} intervals"
-@@ -682,7 +723,7 @@ class SyncService:
-                 logger.warning(f"[SYNC] Failed to sync consumption detail for {usage_point_id}: {e}")
-                 result["consumption_detail"] = f"error: {e}"
- 
--        if not rate_limited:
-+        if not rate_limited and not no_consumption:
-             try:
-                 max_power_count = await self._sync_consumption_max_power(usage_point_id)
-                 result["max_power"] = f"synced {max_power_count} days"
-@@ -1145,6 +1186,25 @@ class SyncService:
-         total_synced = 0
+@@ -1228,6 +1262,25 @@ class SyncService:
          errors = []
          rate_limit_error: RateLimitExceededError | None = None
+         gateway_error: Exception | None = None
 +        # Arrêt déjà mémorisé : il est réécrit en fin de synchro avec sa cause d'origine (NO_DATA reste
 +        # « absente », pas « non souscrite ») (issue hassio-addons#48)
 +        stop_marker = (
@@ -207,7 +147,7 @@ index b7d4797..cc20660 100644
  
          try:
              chunk_size = 7 if granularity == DataGranularity.DETAILED else 365
-@@ -1162,7 +1222,10 @@ class SyncService:
+@@ -1245,7 +1298,10 @@ class SyncService:
                  # première semaine sans service (ADAM-ERR0191) arrête la remontée vers le passé
                  chunks.reverse()
  
@@ -219,7 +159,7 @@ index b7d4797..cc20660 100644
                  try:
                      response = await fetch_func(
                          usage_point_id,
-@@ -1178,18 +1241,73 @@ class SyncService:
+@@ -1261,18 +1317,73 @@ class SyncService:
                              f"({current_start} - {current_end}): error={response.get('error')}"
                          )
  
@@ -294,7 +234,7 @@ index b7d4797..cc20660 100644
                      # Parse and store data
                      records = self._parse_meter_reading(
                          response, usage_point_id, granularity
-@@ -1197,9 +1315,14 @@ class SyncService:
+@@ -1280,6 +1391,9 @@ class SyncService:
                      if records:
                          await self._upsert_energy_records(records, model_class)
                          total_synced += len(records)
@@ -304,29 +244,8 @@ index b7d4797..cc20660 100644
  
                  except RateLimitExceededError as e:
                      await self.db.rollback()
-+                    # Le rollback expire sync_status : le relire sans le recharger plante en asynchrone
-+                    await self.db.refresh(sync_status)
-                     rate_limit_error = e
-                     logger.warning(
-                         f"[SYNC] Quota Enedis/passerelle atteint pour {usage_point_id} "
-@@ -1209,11 +1332,15 @@ class SyncService:
-                     break
-                 except Exception as e:
-                     await self.db.rollback()
-+                    await self.db.refresh(sync_status)
-                     logger.warning(
-                         f"[SYNC] Erreur fetch {data_type}/{granularity.value} "
-                         f"pour {usage_point_id} ({current_start} - {current_end}): {e}"
-                     )
-                     errors.append(str(e))
-+                    if isinstance(e, httpx.HTTPStatusError) and e.response.status_code >= 500:
-+                        # Passerelle indisponible : inutile d'enchaîner les plages suivantes
-+                        break
- 
-             # Update sync status
-             if rate_limit_error:
-@@ -1230,7 +1357,7 @@ class SyncService:
-                 sync_status.next_sync_at = datetime.now(UTC) + timedelta(minutes=30)
+@@ -1325,7 +1439,7 @@ class SyncService:
+                 sync_status.next_sync_at = self._next_planned_sync_at()
              if no_service_before:
                  # Mémorisé dans le message (pas de migration) ; last_error_at date la constatation
 -                sync_status.error_message = f"{NO_SERVICE_MARKER}{no_service_before.isoformat()}" + (
@@ -334,16 +253,8 @@ index b7d4797..cc20660 100644
                      f" ; {sync_status.error_message}" if sync_status.error_message else ""
                  )
  
-@@ -1259,6 +1386,7 @@ class SyncService:
- 
-         except Exception as e:
-             await self.db.rollback()
-+            await self.db.refresh(sync_status)
-             sync_status.status = SyncStatusType.FAILED
-             sync_status.error_message = str(e)
-             sync_status.error_count = (sync_status.error_count or 0) + 1
-@@ -1271,6 +1399,90 @@ class SyncService:
-             raise rate_limit_error
+@@ -1370,6 +1484,90 @@ class SyncService:
+             raise gateway_error
          return total_synced
  
 +    async def _has_record_on(
@@ -745,10 +656,10 @@ index bf33ab2..21e78cd 100644
      service._sync_start = AsyncMock(side_effect=lambda _pdl, _type, start, _end: start)
 diff --git a/apps/api/tests/unit/test_sync_erreur_passerelle.py b/apps/api/tests/unit/test_sync_erreur_passerelle.py
 new file mode 100644
-index 0000000..fc1d4b3
+index 0000000..55a7cdb
 --- /dev/null
 +++ b/apps/api/tests/unit/test_sync_erreur_passerelle.py
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,73 @@
 +"""Passerelle en erreur (503) pendant une synchro : la base ne doit pas planter (issue amont #229)
 +
 +Après le rollback d'une requête en erreur, la synchro relisait sync_status, expiré par le rollback :
@@ -759,6 +670,7 @@ index 0000000..fc1d4b3
 +from datetime import date, timedelta
 +
 +import httpx
++import pytest
 +from sqlalchemy.ext.asyncio import AsyncSession
 +
 +from src.adapters.myelectricaldata import GatewayHTTPError
@@ -778,11 +690,12 @@ index 0000000..fc1d4b3
 +    service = make_service(db)
 +    service.adapter.get_consumption_detail.side_effect = erreur_503()
 +
-+    synced = await service._sync_consumption_detail(PRM)
++    # Contrat amont MED-153 : le statut est enregistré puis l'erreur est relevée pour sync_all
++    with pytest.raises(GatewayHTTPError):
++        await service._sync_consumption_detail(PRM)
 +
-+    assert synced == 0
 +    status = await service._get_or_create_sync_status(PRM, "consumption", DataGranularity.DETAILED)
-+    assert status.status == SyncStatusType.PARTIAL
++    assert status.status == SyncStatusType.FAILED
 +    assert "indisponible" in (status.error_message or "")
 +    assert status.error_count >= 1
 +
@@ -803,7 +716,9 @@ index 0000000..fc1d4b3
 +    service = make_service(db)
 +    service.adapter.get_consumption_detail.side_effect = erreur_503()
 +
-+    await service._sync_consumption_detail(PRM)  # aucune courbe : ~104 semaines manquantes
++    # aucune courbe : ~104 semaines manquantes ; une seule appelée avant l'arrêt (MED-153)
++    with pytest.raises(GatewayHTTPError):
++        await service._sync_consumption_detail(PRM)
 +
 +    assert service.adapter.get_consumption_detail.call_count == 1
 +
