@@ -41,7 +41,7 @@ index c414bc0..706ccc7 100644
                  message = f"{error_data.get('error')}: {error_data.get('error_description', '')}"
                  if e.response.status_code >= 500:
 diff --git a/apps/api/src/services/sync.py b/apps/api/src/services/sync.py
-index 24a416d..6b62ca3 100644
+index 36d33ab..a7881e8 100644
 --- a/apps/api/src/services/sync.py
 +++ b/apps/api/src/services/sync.py
 @@ -56,8 +56,19 @@ DAILY_REFRESH_INTERVAL = timedelta(hours=6)
@@ -110,7 +110,7 @@ index 24a416d..6b62ca3 100644
  
  
  def _next_midnight_utc() -> datetime:
-@@ -186,8 +220,8 @@ async def get_activation_date(db: AsyncSession, usage_point_id: str, data_type:
+@@ -215,8 +249,8 @@ async def get_activation_date(db: AsyncSession, usage_point_id: str, data_type:
          activation = _parse_iso_date(parse_contract(raw).get(key))
          if activation is not None:
              return activation
@@ -121,7 +121,7 @@ index 24a416d..6b62ca3 100644
      result = await db.execute(select(PDL.activation_date).where(PDL.usage_point_id == usage_point_id))
      return _parse_iso_date(result.scalar_one_or_none())
  
-@@ -1228,6 +1262,25 @@ class SyncService:
+@@ -1266,6 +1300,25 @@ class SyncService:
          errors = []
          rate_limit_error: RateLimitExceededError | None = None
          gateway_error: Exception | None = None
@@ -147,7 +147,7 @@ index 24a416d..6b62ca3 100644
  
          try:
              chunk_size = 7 if granularity == DataGranularity.DETAILED else 365
-@@ -1245,7 +1298,10 @@ class SyncService:
+@@ -1283,7 +1336,10 @@ class SyncService:
                  # première semaine sans service (ADAM-ERR0191) arrête la remontée vers le passé
                  chunks.reverse()
  
@@ -159,7 +159,7 @@ index 24a416d..6b62ca3 100644
                  try:
                      response = await fetch_func(
                          usage_point_id,
-@@ -1261,18 +1317,73 @@ class SyncService:
+@@ -1299,18 +1355,73 @@ class SyncService:
                              f"({current_start} - {current_end}): error={response.get('error')}"
                          )
  
@@ -234,7 +234,7 @@ index 24a416d..6b62ca3 100644
                      # Parse and store data
                      records = self._parse_meter_reading(
                          response, usage_point_id, granularity
-@@ -1280,6 +1391,9 @@ class SyncService:
+@@ -1318,6 +1429,9 @@ class SyncService:
                      if records:
                          await self._upsert_energy_records(records, model_class)
                          total_synced += len(records)
@@ -244,7 +244,7 @@ index 24a416d..6b62ca3 100644
  
                  except RateLimitExceededError as e:
                      await self.db.rollback()
-@@ -1325,7 +1439,7 @@ class SyncService:
+@@ -1363,7 +1477,7 @@ class SyncService:
                  sync_status.next_sync_at = self._next_planned_sync_at()
              if no_service_before:
                  # Mémorisé dans le message (pas de migration) ; last_error_at date la constatation
@@ -253,7 +253,7 @@ index 24a416d..6b62ca3 100644
                      f" ; {sync_status.error_message}" if sync_status.error_message else ""
                  )
  
-@@ -1370,6 +1484,90 @@ class SyncService:
+@@ -1408,6 +1522,90 @@ class SyncService:
              raise gateway_error
          return total_synced
  
@@ -346,19 +346,20 @@ index 24a416d..6b62ca3 100644
          response: dict[str, Any],
 diff --git a/apps/api/tests/unit/test_adapter_passerelle_indisponible.py b/apps/api/tests/unit/test_adapter_passerelle_indisponible.py
 new file mode 100644
-index 0000000..46b9c7c
+index 0000000..b5dee93
 --- /dev/null
 +++ b/apps/api/tests/unit/test_adapter_passerelle_indisponible.py
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,60 @@
 +"""Passerelle en maintenance : page HTML de nginx au lieu de JSON (issue hassio-addons#48, logs du 20/11).
 +
 +L'erreur de lecture JSON « Expecting value: line 1 column 1 (char 0) » remplaçait le refus HTTP :
 +message incompréhensible, et statut perdu pour les appelants (404 Zen Flex, 403 des PDL partagés).
 +"""
 +
++from unittest.mock import AsyncMock
++
 +import httpx
 +import pytest
-+from unittest.mock import AsyncMock
 +
 +from src.adapters.myelectricaldata import GatewayHTTPError, MyElectricalDataAdapter
 +from src.routers.sync import _gateway_error
@@ -656,7 +657,7 @@ index bf33ab2..21e78cd 100644
      service._sync_start = AsyncMock(side_effect=lambda _pdl, _type, start, _end: start)
 diff --git a/apps/api/tests/unit/test_sync_erreur_passerelle.py b/apps/api/tests/unit/test_sync_erreur_passerelle.py
 new file mode 100644
-index 0000000..55a7cdb
+index 0000000..7e25e73
 --- /dev/null
 +++ b/apps/api/tests/unit/test_sync_erreur_passerelle.py
 @@ -0,0 +1,73 @@
@@ -684,7 +685,7 @@ index 0000000..55a7cdb
 +    return GatewayHTTPError("Passerelle MyElectricalData indisponible (HTTP 503)", request=request, response=response)
 +
 +
-+async def test_passerelle_503_courbe_statut_enregistre(db: AsyncSession) -> None:
++async def test_passerelle_503_courbe_statut_enregistre(db: AsyncSession) -> None:  # noqa: F811
 +    today = date.today()
 +    await add_curve(db, today - timedelta(days=30), today - timedelta(days=4))
 +    service = make_service(db)
@@ -711,7 +712,7 @@ index 0000000..55a7cdb
 +}
 +
 +
-+async def test_passerelle_503_une_seule_requete(db: AsyncSession) -> None:
++async def test_passerelle_503_une_seule_requete(db: AsyncSession) -> None:  # noqa: F811
 +    """Passerelle indisponible : arrêt à la première plage au lieu d'une centaine en rafale"""
 +    service = make_service(db)
 +    service.adapter.get_consumption_detail.side_effect = erreur_503()
@@ -723,7 +724,7 @@ index 0000000..55a7cdb
 +    assert service.adapter.get_consumption_detail.call_count == 1
 +
 +
-+async def test_enedis_429_arrete_la_synchro_du_type(db: AsyncSession) -> None:
++async def test_enedis_429_arrete_la_synchro_du_type(db: AsyncSession) -> None:  # noqa: F811
 +    service = make_service(db)
 +    service.adapter.get_consumption_detail.return_value = ENEDIS_429
 +

@@ -12,7 +12,7 @@ Ce dépôt est un fork de [Marlboro62/hassio-addons](https://github.com/Marlboro
 Ce qui change par rapport à l'original :
 
 - l'add-on v1 (`enedisgateway2mqtt`) et l'import de son historique (`import_v1`) ont été retirés ;
-- les correctifs locaux sont renumérotés (`01-` à `06-`) et rejoués sur MyElectricalData **2.24.1** ;
+- les correctifs locaux sont renumérotés (`01-` à `06-`) et rejoués sur MyElectricalData **2.28.0** ;
 - la CI construit les images amd64/aarch64 et **démarre réellement le conteneur** (PostgreSQL, migrations, backend, nginx) à chaque exécution ; la publication sur Docker Hub est désactivée en attendant le secret `DOCKERHUB_TOKEN`.
 
 | Add-on | Description |

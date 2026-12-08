@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/pages/ConsumptionEuro/components/OfferPricingCard.tsx b/apps/web/src/pages/ConsumptionEuro/components/OfferPricingCard.tsx
-index 6eb244b..1c782df 100644
+index b32c563..96b15d3 100644
 --- a/apps/web/src/pages/ConsumptionEuro/components/OfferPricingCard.tsx
 +++ b/apps/web/src/pages/ConsumptionEuro/components/OfferPricingCard.tsx
-@@ -293,6 +293,9 @@ export function OfferPricingCard({
+@@ -319,6 +319,9 @@ export function OfferPricingCard({
            {selectedOffer.hc_price && <PriceItem label="Heures Creuses" value={formatPricePerKwh(selectedOffer.hc_price)} />}
            {selectedOffer.hp_price && <PriceItem label="Heures Pleines" value={formatPricePerKwh(selectedOffer.hp_price)} />}
            {selectedOffer.base_price && <PriceItem label="Prix Base" value={formatPricePerKwh(selectedOffer.base_price)} />}
@@ -123,7 +123,7 @@ index 0000000..c08fef6
 +  })
 +})
 diff --git a/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts b/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts
-index 40a2b69..ee9dbd3 100644
+index 2712d9d..187b286 100644
 --- a/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts
 +++ b/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts
 @@ -1,6 +1,6 @@
@@ -132,9 +132,9 @@ index 40a2b69..ee9dbd3 100644
 -import { offpeakRangesResolver, offpeakFraction } from '@/utils/offpeakHours'
 +import { isSinglePriceOption, isWeekendDay, isWeekendOffpeakOption, isWeekendPriceOption, offpeakRangesResolver, offpeakFraction } from '@/utils/offpeakHours'
  import { tempoApi, type TempoDay } from '@/api/tempo'
- import type { EnergyOffer } from '@/api/energy'
- import type { YearlyCost, MonthlyCost, SelectedOfferWithProvider } from '../types/euro.types'
-@@ -98,6 +98,19 @@ const getOfferPrices = (offer: EnergyOffer | null): { hcPrice: number; hpPrice:
+ import { zenFlexDaysQueryOptions } from '@/api/zen-flex'
+ import { ZEN_FLEX_OFFPEAK_RANGES, buildZenFlexCalendar, getZenFlexDayPrices, isZenFlexOffer, zenFlexClock, zenFlexDateKey } from '@/utils/zenFlex'
+@@ -100,6 +100,19 @@ const getOfferPrices = (offer: EnergyOffer | null): { hcPrice: number; hpPrice:
    }
  }
  
@@ -154,9 +154,9 @@ index 40a2b69..ee9dbd3 100644
  export function useConsumptionEuroCalcs({
    selectedPDL,
    selectedPDLDetails,
-@@ -146,6 +159,13 @@ export function useConsumptionEuroCalcs({
-     // Tempo : heures creuses fixes, les plages saisonnières ne s'appliquent pas
-     const offpeakRangesAt = offpeakRangesResolver(selectedPDLDetails?.offpeak_hours, { ignoreSeasons: isTempo })
+@@ -164,6 +177,13 @@ export function useConsumptionEuroCalcs({
+       ? () => ZEN_FLEX_OFFPEAK_RANGES
+       : offpeakRangesResolver(selectedPDLDetails?.offpeak_hours, { ignoreSeasons: isTempo })
      const defaultPrices = getOfferPrices(selectedOffer)
 +    // Offres Week-end : prix propre au samedi et au dimanche (add-on, issue #78)
 +    const weekendPricing = isWeekendPriceOption(selectedOffer.offer_type)
@@ -168,10 +168,10 @@ index 40a2b69..ee9dbd3 100644
      const subscriptionMonthly = parsePrice(selectedOffer.subscription_price)
  
      const queryCache = queryClient.getQueryCache()
-@@ -188,7 +208,11 @@ export function useConsumptionEuroCalcs({
- 
-         const hour = apiDateTime.getHours()
-         const minute = apiDateTime.getMinutes()
+@@ -209,7 +229,11 @@ export function useConsumptionEuroCalcs({
+         const { hour, minute } = isZenFlex
+           ? zenFlexClock(reading.date)
+           : { hour: apiDateTime.getHours(), minute: apiDateTime.getMinutes() }
 -        const hcShare = offpeakFraction(hour, minute, readingHours(reading, intervalLength) * 60, offpeakRangesAt(apiDateTime))
 +        const hcShare = singlePrice
 +          ? 0
@@ -181,7 +181,7 @@ index 40a2b69..ee9dbd3 100644
  
          allReadings.push({
            date: apiDateTime,
-@@ -281,6 +305,11 @@ export function useConsumptionEuroCalcs({
+@@ -305,6 +329,11 @@ export function useConsumptionEuroCalcs({
          let hcPrice = defaultPrices.hcPrice
          let hpPrice = defaultPrices.hpPrice
  
@@ -193,18 +193,15 @@ index 40a2b69..ee9dbd3 100644
          if (isTempo) {
            const tempoColor = tempoColorMap.get(reading.dateKey)
            if (tempoColor) {
-@@ -318,8 +347,9 @@ export function useConsumptionEuroCalcs({
+@@ -350,7 +379,7 @@ export function useConsumptionEuroCalcs({
  
-         // For tempo, costs are already calculated per-reading
-         // For other types, calculate here
--        const hcCost = isTempo ? data.hcCost : data.hcKwh * defaultPrices.hcPrice
--        const hpCost = isTempo ? data.hpCost : data.hpKwh * defaultPrices.hpPrice
-+        // Prix variables selon le jour (Tempo, Week-end) : coûts déjà calculés relevé par relevé
-+        const hcCost = isTempo || weekendPricing ? data.hcCost : data.hcKwh * defaultPrices.hcPrice
-+        const hpCost = isTempo || weekendPricing ? data.hpCost : data.hpKwh * defaultPrices.hpPrice
+         // Tempo et Zen Flex : coûts calculés relevé par relevé (prix du jour)
+         // Autres types : calculés ici
+-        const pricedPerReading = isTempo || isZenFlex
++        const pricedPerReading = isTempo || isZenFlex || weekendPricing
+         const hcCost = pricedPerReading ? data.hcCost : data.hcKwh * defaultPrices.hcPrice
+         const hpCost = pricedPerReading ? data.hpCost : data.hpKwh * defaultPrices.hpPrice
          const consumptionCost = hcCost + hpCost
- 
-         // Subscription cost for the month (prorated for partial months)
 diff --git a/apps/web/src/pages/ConsumptionKwh/components/HcHpDistribution.tsx b/apps/web/src/pages/ConsumptionKwh/components/HcHpDistribution.tsx
 index 2b0ff05..16eee81 100644
 --- a/apps/web/src/pages/ConsumptionKwh/components/HcHpDistribution.tsx

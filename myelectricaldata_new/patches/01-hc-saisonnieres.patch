@@ -197,7 +197,7 @@ index 0b4c65f..593d154 100644
          for seg_start, seg_end in segments:
              # le créneau peut déborder après minuit (23h30 + 60 min) : on compare aussi à la plage du lendemain
 diff --git a/apps/api/src/services/sync.py b/apps/api/src/services/sync.py
-index ababba0..c035363 100644
+index 23b43cc..a9637a1 100644
 --- a/apps/api/src/services/sync.py
 +++ b/apps/api/src/services/sync.py
 @@ -23,6 +23,7 @@ from ..models.ecowatt import EcoWatt
@@ -208,7 +208,7 @@ index ababba0..c035363 100644
  from .custom_offers import CUSTOM_PROVIDER_ID, is_custom_provider
  from .upsert import ENERGY_KEY, conflict_target, daily_index_target, dialect_insert, index_exists, is_sqlite
  from ..models.client_mode import (
-@@ -233,10 +234,11 @@ class SyncService:
+@@ -262,10 +263,11 @@ class SyncService:
              pdl.activation_date = activation_date
          # Parse offpeak_hours
          offpeak = remote.get("offpeak_hours")
@@ -685,7 +685,7 @@ index 0000000..430b4da
 +  )
 +}
 diff --git a/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts b/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts
-index 5d94d72..40a2b69 100644
+index 26885ed..2712d9d 100644
 --- a/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts
 +++ b/apps/web/src/pages/ConsumptionEuro/hooks/useConsumptionEuroCalcs.ts
 @@ -1,6 +1,6 @@
@@ -694,26 +694,29 @@ index 5d94d72..40a2b69 100644
 -import { parseOffpeakHours, offpeakFraction } from '@/utils/offpeakHours'
 +import { offpeakRangesResolver, offpeakFraction } from '@/utils/offpeakHours'
  import { tempoApi, type TempoDay } from '@/api/tempo'
- import type { EnergyOffer } from '@/api/energy'
- import type { YearlyCost, MonthlyCost, SelectedOfferWithProvider } from '../types/euro.types'
-@@ -142,10 +142,11 @@ export function useConsumptionEuroCalcs({
+ import { zenFlexDaysQueryOptions } from '@/api/zen-flex'
+ import { ZEN_FLEX_OFFPEAK_RANGES, buildZenFlexCalendar, getZenFlexDayPrices, isZenFlexOffer, zenFlexClock, zenFlexDateKey } from '@/utils/zenFlex'
+@@ -157,11 +157,14 @@ export function useConsumptionEuroCalcs({
        return []
      }
  
--    const offpeakRanges = parseOffpeakHours(selectedPDLDetails?.offpeak_hours)
 +    const isTempo = selectedOffer.offer_type === 'TEMPO'
+     // Zen Flex : grille HC fixée par EDF (13h-18h, 20h-8h), pas celle du contrat Enedis
+-    const offpeakRanges = isZenFlex ? ZEN_FLEX_OFFPEAK_RANGES : parseOffpeakHours(selectedPDLDetails?.offpeak_hours)
 +    // Tempo : heures creuses fixes, les plages saisonnières ne s'appliquent pas
-+    const offpeakRangesAt = offpeakRangesResolver(selectedPDLDetails?.offpeak_hours, { ignoreSeasons: isTempo })
++    const offpeakRangesAt = isZenFlex
++      ? () => ZEN_FLEX_OFFPEAK_RANGES
++      : offpeakRangesResolver(selectedPDLDetails?.offpeak_hours, { ignoreSeasons: isTempo })
      const defaultPrices = getOfferPrices(selectedOffer)
      const subscriptionMonthly = parsePrice(selectedOffer.subscription_price)
 -    const isTempo = selectedOffer.offer_type === 'TEMPO'
  
      const queryCache = queryClient.getQueryCache()
      const allDetailQueries = queryCache.findAll({
-@@ -187,7 +188,7 @@ export function useConsumptionEuroCalcs({
- 
-         const hour = apiDateTime.getHours()
-         const minute = apiDateTime.getMinutes()
+@@ -206,7 +209,7 @@ export function useConsumptionEuroCalcs({
+         const { hour, minute } = isZenFlex
+           ? zenFlexClock(reading.date)
+           : { hour: apiDateTime.getHours(), minute: apiDateTime.getMinutes() }
 -        const hcShare = offpeakFraction(hour, minute, readingHours(reading, intervalLength) * 60, offpeakRanges)
 +        const hcShare = offpeakFraction(hour, minute, readingHours(reading, intervalLength) * 60, offpeakRangesAt(apiDateTime))
  

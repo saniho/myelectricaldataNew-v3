@@ -1,4 +1,4 @@
-ARG MED_VERSION=2.24.1
+ARG MED_VERSION=2.28.0
 
 # --- Sources officielles de la version suivie (une seule fois, sur la machine de build) ---
 # Bases épinglées par digest (manifest multi-arch : amd64 + arm64) pour que la construction
