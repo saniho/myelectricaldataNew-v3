@@ -73,6 +73,10 @@ La base PostgreSQL et les secrets sont dans le dossier `/data` de l'add-on, incl
 - Les problèmes liés à l'add-on se signalent sur [ce dépôt](https://github.com/saniho/myelectricaldataNew-v3/issues).
 - Les problèmes liés à MyElectricalData lui-même se signalent sur [myelectricaldata_new](https://github.com/MyElectricalData/myelectricaldata_new/issues).
 
+## Connexion MyElectricalData
+
+La page **Préférences** contient la carte **Connexion MyElectricalData** : URL de la passerelle, `client_id` et `client_secret`. Les valeurs y sont enregistrées en base et appliquées immédiatement, sans redémarrer l'add-on ; elles remplacent les options `med_api_url`, `med_client_id` et `med_client_secret`. Le secret n'est jamais réaffiché : laissez le champ vide pour conserver celui déjà enregistré.
+
 ## Période d'analyse
 
 La page **Préférences** (menu en bas à gauche de l'interface) permet de choisir la période des statistiques annuelles : année Tempo, glissante, calendaire ou date personnalisée (par exemple le 13 octobre pour une facture annuelle du 13/10 au 12/10). L'option « Période d'analyse » de l'onglet Configuration permet aussi de l'imposer à tous les navigateurs ; laissez-la sur « defaut » si vous préférez régler depuis l'interface.
