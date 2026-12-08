@@ -24,7 +24,10 @@ command -v docker >/dev/null || { echo "ERREUR : docker absent (apt install dock
 
 # --- Construction ---
 echo "Construction de $IMAGE..."
-build_args=(--pull --platform linux/amd64)
+# BuildKit fournit BUILDPLATFORM, utilisé par le Dockerfile (« FROM --platform=$BUILDPLATFORM »).
+# Avec le builder legacy (docker 20.10 des LXC), BUILDPLATFORM est vide et le build échoue.
+export DOCKER_BUILDKIT=1
+build_args=(--pull)
 [ -n "$MED_VERSION" ] && build_args+=(--build-arg "MED_VERSION=$MED_VERSION")
 docker build "${build_args[@]}" -t "$IMAGE" "$ADDON_DIR"
 
