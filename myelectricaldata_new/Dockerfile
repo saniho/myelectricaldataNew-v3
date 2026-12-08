@@ -28,7 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=src /src/apps/api/pyproject.toml /src/apps/api/README.md ./
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir --timeout 60 --retries 5 .
 
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ARG MED_VERSION
