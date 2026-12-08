@@ -31,8 +31,11 @@ if [ -z "$med" ]; then
   exit 0
 fi
 
-# --- Rien à faire ? ---
-if [ "$(cat "$STATE" 2>/dev/null || true)" = "$med $head" ]; then
+# --- Rien à faire ? (nouvelles commits, version changée, ou options.json modifié) ---
+rebuild=0
+if [ "$(cat "$STATE" 2>/dev/null || true)" != "$med $head" ]; then rebuild=1; fi
+if [ "$DATA/options.json" -nt "$STATE" ]; then rebuild=1; fi
+if [ "$rebuild" = 0 ]; then
   log "à jour (version $med, commit ${head:0:7}) : rien à faire."
   exit 0
 fi
