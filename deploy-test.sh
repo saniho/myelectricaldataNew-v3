@@ -24,11 +24,9 @@ command -v docker >/dev/null || { echo "ERREUR : docker absent (apt install dock
 
 # --- Construction ---
 echo "Construction de $IMAGE..."
-build_args=()
+build_args=(--pull --platform linux/amd64)
 [ -n "$MED_VERSION" ] && build_args+=(--build-arg "MED_VERSION=$MED_VERSION")
-# Force la plateforme hôte (nécessaire dans certains LXC où BUILDPLATFORM n'est pas exporté)
-build_args+=(--platform linux/amd64)
-docker build --pull "${build_args[@]+"${build_args[@]}"} -t "$IMAGE" "$ADDON_DIR"
+docker build "${build_args[@]}" -t "$IMAGE" "$ADDON_DIR"
 
 # --- Options ---
 mkdir -p "$DATA"
