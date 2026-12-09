@@ -11,13 +11,16 @@ import {
   CircleSlash,
 } from 'lucide-react'
 import { apiStatusApi, type ApiStatusCall, type ApiStatusResponse } from '@/api/apiStatus'
+import { syncApi } from '@/api/sync'
 
 /**
  * Page « Logs » : état des connexions aux APIs (mode client).
  *
  * Une ligne par type d'appel : dernier code de réponse HTTP (200, 400…),
- * durée, groupe et éventuelle erreur. Les exports configurés (Home Assistant,
- * MQTT, VictoriaMetrics) apparaissent comme des lignes supplémentaires.
+ * durée, groupe et éventuelle erreur. Ajoute la date du prochain appel et la
+ * période de données disponibles (historique), issues du statut de synchronisation.
+ * Les exports configurés (Home Assistant, MQTT, VictoriaMetrics) apparaissent
+ * comme des lignes supplémentaires.
  *
  * Route: /logs
  */
@@ -71,8 +74,67 @@ function formatAbsolute(iso: string | null): string {
   return date.toLocaleString('fr-FR')
 }
 
+/**
+ * Statut de synchronisation par type de sync (agrégé sur tous les PDL).
+ */
+interface SyncInfo {
+  /** Prochain appel planifié (le plus proche parmi tous les PDL) */
+  nextSyncAt: string | null
+  /** Première donnée disponible (historique) */
+  oldestData: string | null
+  /** Dernière donnée disponible */
+  newestData: string | null
+  /** Message d'erreur de synchro, le cas échéant */
+  error: string | null
+}
+
+/**
+ * Libellé d'appel (colonne « Type d'appel ») → clé de sync_type dans /sync/status.
+ */
+const LABEL_TO_SYNC_TYPE: Record<string, string> = {
+  'Consommation journalière': 'consumption_daily',
+  'Consommation détaillée': 'consumption_detail',
+  'Production journalière': 'production_daily',
+  'Production détaillée': 'production_detail',
+  'Puissance maximale': 'max_power',
+}
+
+function buildSyncInfo(
+  pdls: Array<{
+    sync_types: Record<string, { next_sync_at: string | null; oldest_data_date: string | null; newest_data_date: string | null; error_message: string | null }>
+  }>,
+): Record<string, SyncInfo> {
+  const info: Record<string, SyncInfo> = {}
+  for (const pdl of pdls) {
+    for (const [syncType, status] of Object.entries(pdl.sync_types ?? {})) {
+      const cur = info[syncType] ?? { nextSyncAt: null, oldestData: null, newestData: null, error: null }
+      // Prochain appel : on garde la date la plus proche (min)
+      if (status.next_sync_at) {
+        if (!cur.nextSyncAt || new Date(status.next_sync_at) < new Date(cur.nextSyncAt)) {
+          cur.nextSyncAt = status.next_sync_at
+        }
+      }
+      // Historique : borne minimale et maximale sur tous les PDL
+      if (status.oldest_data_date) {
+        if (!cur.oldestData || new Date(status.oldest_data_date) < new Date(cur.oldestData)) {
+          cur.oldestData = status.oldest_data_date
+        }
+      }
+      if (status.newest_data_date) {
+        if (!cur.newestData || new Date(status.newest_data_date) > new Date(cur.newestData)) {
+          cur.newestData = status.newest_data_date
+        }
+      }
+      if (status.error_message) cur.error = status.error_message
+      info[syncType] = cur
+    }
+  }
+  return info
+}
+
 export default function Logs() {
   const [data, setData] = useState<ApiStatusResponse | null>(null)
+  const [syncInfo, setSyncInfo] = useState<Record<string, SyncInfo>>({})
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -84,13 +146,20 @@ export default function Logs() {
     if (initial) setLoading(true)
     else setRefreshing(true)
     try {
-      const response = await apiStatusApi.get()
-      if (response.success && response.data) {
-        setData(response.data)
+      const [statusResponse, syncRaw] = await Promise.all([
+        apiStatusApi.get(),
+        syncApi.getStatus().catch(() => null),
+      ])
+
+      if (statusResponse.success && statusResponse.data) {
+        setData(statusResponse.data)
         setError(null)
       } else {
-        setError(response.error?.message || 'Impossible de lire le statut des APIs')
+        setError(statusResponse.error?.message || 'Impossible de lire le statut des APIs')
       }
+
+      const pdls = syncRaw?.data?.pdls ?? []
+      setSyncInfo(buildSyncInfo(pdls))
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erreur réseau'
       setError(message)
@@ -149,7 +218,8 @@ export default function Logs() {
             Logs des APIs
           </h1>
           <p className="text-gray-600 dark:text-gray-400">
-            État des connexions et dernier code de réponse pour chaque type d'appel (200, 400, 429, 502…).
+            État des connexions et dernier code de réponse pour chaque type d'appel (200, 400, 429, 502…),
+            avec la date du prochain appel et la période de données disponibles.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -248,6 +318,8 @@ export default function Logs() {
                 <th className="px-4 py-3 font-medium">Statut</th>
                 <th className="px-4 py-3 font-medium">Code</th>
                 <th className="px-4 py-3 font-medium">Dernier appel</th>
+                <th className="px-4 py-3 font-medium">Prochain appel</th>
+                <th className="px-4 py-3 font-medium">Période de données</th>
                 <th className="px-4 py-3 font-medium">Durée</th>
                 <th className="px-4 py-3 font-medium">Endpoint</th>
               </tr>
@@ -255,7 +327,7 @@ export default function Logs() {
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
               {loading && calls.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-gray-500 dark:text-gray-400">
+                  <td colSpan={8} className="px-4 py-10 text-center text-gray-500 dark:text-gray-400">
                     <RefreshCw className="w-5 h-5 animate-spin inline mr-2" />
                     Chargement…
                   </td>
@@ -263,13 +335,15 @@ export default function Logs() {
               )}
               {!loading && filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-gray-500 dark:text-gray-400">
+                  <td colSpan={8} className="px-4 py-10 text-center text-gray-500 dark:text-gray-400">
                     Aucun appel enregistré pour ces filtres. Les lignes apparaissent au fil des appels à la passerelle.
                   </td>
                 </tr>
               )}
               {filtered.map((call) => {
                 const kind = statusKind(call)
+                const syncType = LABEL_TO_SYNC_TYPE[call.label]
+                const info = syncType ? syncInfo[syncType] : null
                 return (
                   <tr key={call.key} className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                     <td className="px-4 py-3">
@@ -286,9 +360,9 @@ export default function Logs() {
                               <span className="ml-2 text-gray-400">(désactivé)</span>
                             )}
                           </div>
-                          {call.error && (
-                            <div className="text-xs text-red-500 dark:text-red-400 mt-0.5 truncate max-w-[28rem]" title={call.error}>
-                              {call.error}
+                          {(call.error || (info?.error && syncType)) && (
+                            <div className="text-xs text-red-500 dark:text-red-400 mt-0.5 truncate max-w-[28rem]" title={(call.error || info?.error) ?? undefined}>
+                              {call.error || info?.error}
                             </div>
                           )}
                         </div>
@@ -319,6 +393,28 @@ export default function Logs() {
                         {formatRelative(call.last_at)}
                       </span>
                     </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {info?.nextSyncAt ? (
+                        <span className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-400" title={formatAbsolute(info.nextSyncAt)}>
+                          <Clock className="w-3.5 h-3.5" />
+                          {formatRelative(info.nextSyncAt)}
+                        </span>
+                      ) : syncType ? (
+                        <span className="text-gray-400 text-xs">—</span>
+                      ) : (
+                        <span className="text-gray-400 text-xs">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400" title={info?.oldestData && info?.newestData ? `${formatAbsolute(info.oldestData!)} → ${formatAbsolute(info.newestData!)}` : undefined}>
+                      {info?.oldestData && info?.newestData ? (
+                        <span className="text-xs truncate max-w-[16rem]">
+                          {new Date(info.oldestData).toLocaleDateString('fr-FR')} →{' '}
+                          {new Date(info.newestData).toLocaleDateString('fr-FR')}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400 text-xs">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400">
                       {call.duration_ms !== null ? `${call.duration_ms} ms` : '—'}
                     </td>
@@ -343,6 +439,11 @@ export default function Logs() {
           <li className="flex items-center gap-2"><span className="inline-block w-3 h-3 rounded-full bg-amber-500" /> 4xx : refus / quota (400, 401, 403, 404, 429)</li>
           <li className="flex items-center gap-2"><span className="inline-block w-3 h-3 rounded-full bg-red-500" /> 5xx : passerelle ou réseau indisponible</li>
         </ul>
+        <p className="mt-3 font-medium">Prochain appel :</p>
+        <p className="text-xs">
+          Date de la prochaine synchronisation planifiée pour ce type de données (consommation / production
+          journalière et détaillée, puissance maximale). « — » si aucune synchro n'est configurée.
+        </p>
       </div>
     </div>
   )
