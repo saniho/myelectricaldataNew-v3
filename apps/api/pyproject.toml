@@ -1,0 +1,107 @@
+[project]
+name = "myelectricaldata-api"
+version = "2.28.0"
+description = "MyElectricalData API Gateway for Enedis data"
+authors = [{name = "m4dm4rtig4n"}]
+license = {text = "Apache-2.0"}
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    # opentelemetry-api 1.46.0 casse fastapi 0.165.1 (get_logger : /ping répond 500), l'image installe sans verrou
+    "opentelemetry-api>=1.44.0,<1.46",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic[email]>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "alembic>=1.14.0",
+    "redis>=5.2.0",
+    "httpx>=0.27.2",
+    "cryptography>=43.0.3",
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
+    "python-multipart>=0.0.17",
+    "aiosqlite>=0.20.0",
+    "asyncpg>=0.29.0",
+    "greenlet>=3.0.0",
+    "beautifulsoup4>=4.12.0",
+    "pdfplumber>=0.11.0",
+    "apscheduler>=3.10.0,<4",
+    "aiomqtt>=2.4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "httpx>=0.27.2",
+    "faker>=33.1.0",
+    "black>=24.10.0",
+    "ruff>=0.8.4",
+    "mypy>=1.13.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_classes = "Test*"
+python_functions = "test_*"
+
+[tool.black]
+line-length = 120
+target-version = ['py311']
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = false
+warn_unused_configs = true
+disallow_untyped_defs = false
+ignore_missing_imports = true
+# Disable strict checks that don't work well with SQLAlchemy
+check_untyped_defs = false
+# Allow implicit Any types
+strict_optional = false
+# Plugins
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["apscheduler.*", "aiomqtt.*", "pdfplumber.*"]
+ignore_missing_imports = true
+
+# Relax rules for exporters which use dynamic patterns
+[[tool.mypy.overrides]]
+module = ["src.services.exporters.*"]
+disable_error_code = ["union-attr", "index", "arg-type", "assignment", "operator", "attr-defined", "call-overload"]
+
+# Relax rules for services with complex type patterns
+[[tool.mypy.overrides]]
+module = ["src.services.*"]
+disable_error_code = ["union-attr", "arg-type", "assignment", "return-value", "call-overload", "index", "attr-defined", "dict-item", "var-annotated", "name-defined"]
+
+# Relax rules for routers
+[[tool.mypy.overrides]]
+module = ["src.routers.*"]
+disable_error_code = ["union-attr", "index", "arg-type", "assignment", "attr-defined"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8.4",
+    "mypy>=1.13.0",
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "faker>=33.1.0",
+]

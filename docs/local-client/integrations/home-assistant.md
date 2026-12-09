@@ -1,0 +1,443 @@
+# Intégration Home Assistant
+
+## Vue d'ensemble
+
+L'exporteur Home Assistant du mode client fonctionne selon deux modes, utilisables ensemble :
+
+- **MQTT Discovery** : les capteurs (Linky, Tempo, EcoWatt) sont publiés sur un broker MQTT et créés
+  automatiquement par l'intégration MQTT de Home Assistant.
+- **Statistiques (API WebSocket)** : l'historique de consommation, de coût et de production est
+  importé dans le recorder de Home Assistant pour le **panneau Énergie**.
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                     INTÉGRATION HOME ASSISTANT                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  MyElectricalData Client          Home Assistant                            │
+│  ━━━━━━━━━━━━━━━━━━━━━━           ━━━━━━━━━━━━━━                            │
+│                                                                             │
+│  ┌─────────────┐   MQTT Discovery   ┌─────────────────────────────────┐     │
+│  │ PostgreSQL  │──── (broker) ────▶ │ sensor.myelectricaldata_linky_* │     │
+│  │             │                    │ sensor.myelectricaldata_tempo_* │     │
+│  │ consumption │                    │ sensor.myelectricaldata_ecowatt*│     │
+│  │ production  │   API WebSocket    ├─────────────────────────────────┤     │
+│  │ tempo       │──────────────────▶ │ Panneau Énergie (statistiques)  │     │
+│  │ ecowatt     │                    │ myelectricaldata:consumption_*  │     │
+│  └─────────────┘                    └─────────────────────────────────┘     │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Prérequis
+
+- **MQTT Discovery** : un broker MQTT (par exemple l'add-on Mosquitto) et l'intégration MQTT de Home
+  Assistant configurée sur ce broker.
+- **Statistiques** : un token d'accès longue durée et un accès réseau à Home Assistant.
+
+:::tip Home Assistant OS sans Docker
+Le mode client tourne d'ordinaire dans Docker, à côté de Home Assistant. Sur Home Assistant OS, l'[add-on communautaire et non officiel de Marlboro62](https://github.com/Marlboro62/hassio-addons) l'installe depuis la boutique des add-ons, après ajout de son dépôt. Il est maintenu par son auteur, pas par le projet.
+:::
+
+### Créer un token d'accès
+
+1. Dans Home Assistant, aller dans votre **Profil** (clic sur votre nom en bas à gauche)
+2. Onglet **Sécurité**, section **Tokens d'accès longue durée**
+3. Cliquer sur **Créer un token**, le nommer (ex. « MyElectricalData »)
+4. **Copier immédiatement** le token (il ne sera plus affiché)
+
+---
+
+## Configuration
+
+Dans l'interface web : **Exporter** > **Home Assistant**.
+
+| Champ | Défaut | Description |
+|-------|--------|-------------|
+| `mqtt_broker`, `mqtt_port` | `1883` | Broker MQTT (ex. `core-mosquitto`) |
+| `mqtt_username`, `mqtt_password` | | Identifiants du broker (facultatifs) |
+| `mqtt_use_tls` | `false` | Connexion TLS au broker |
+| `discovery_prefix` | `homeassistant` | Préfixe de discovery de **votre** intégration MQTT |
+| `entity_prefix` | `myelectricaldata` | Préfixe des topics, `unique_id` et `entity_id` suggérés (minuscules, chiffres et `_`). Permet à deux instances de publier sur le même Home Assistant ; le changer crée de nouvelles entités, sans l'historique des anciennes |
+| `entity_language` | `fr` | Langue des noms affichés des entités : `fr` (« Consommation », « Prix bleu HC », « Infos Tempo »…) ou `en` (noms historiques : « consumption », « Price Blue HC », « Tempo Info »…). Seuls les noms changent : `unique_id`, `entity_id` et états restent identiques, les cartes et automatisations continuent de fonctionner. Un nom renommé dans Home Assistant reste prioritaire |
+| `export_rte_tempo` | `true` | Capteurs **RTE Tempo** : couleur du jour et du lendemain (`tempo_today`, `tempo_tomorrow`). Case « RTE Tempo » de la page |
+| `export_edf_tempo` | `true` | Capteurs **EDF Tempo** : jours restants et prix du kWh (`tempo_info`, `tempo_days_*`, `tempo_price_*`). Case « EDF Tempo » |
+| `export_zen_flex` | `true` | Capteurs **EDF Zen Flex** : jour Éco, Sobriété ou Bonus (`zen_flex_today`, `zen_flex_tomorrow`). Case « EDF Zen Flex » |
+| `ha_url`, `ha_token` | | Home Assistant et token, pour les statistiques |
+| `statistic_id_prefix` | `myelectricaldata` | Préfixe des statistiques du panneau Énergie |
+
+### Capteurs à créer (Tempo, Zen Flex)
+
+Les groupes **RTE Tempo**, **EDF Tempo** et **EDF Zen Flex** se décochent dans **Exporter** >
+**Home Assistant** > **Capteurs à créer** (options `export_rte_tempo`, `export_edf_tempo`,
+`export_zen_flex`). Avec un contrat Base ou heures creuses / heures pleines, ils ne servent à rien.
+
+Au prochain export, l'export publie une configuration de découverte vide pour chaque capteur du groupe
+décoché : Home Assistant supprime les entités, qui ne sont plus enregistrées dans son historique (inutile
+de les exclure du `recorder`). Les topics d'état et d'attributs sont vidés aussi. Recocher un groupe
+recrée ses entités au prochain export, avec les mêmes `entity_id`.
+
+Les options sont activées par défaut : une installation existante continue de tout exporter. Les
+capteurs EcoWatt et Linky ne sont pas concernés. Les cartes qui affichent la couleur ou les prix Tempo
+peuvent avoir besoin des groupes Tempo.
+
+### Préfixe de discovery personnalisé
+
+`discovery_prefix` doit être celui de l'intégration MQTT de Home Assistant (Paramètres > Appareils et
+services > MQTT > Configurer > Options). S'il ne correspond pas, les messages sont bien publiés mais
+Home Assistant ne crée aucune entité.
+
+Avec un préfixe autre que `homeassistant`, les versions précédentes publiaient aussi une copie de chaque
+configuration sous `homeassistant/`. Cette copie n'est plus publiée, et l'export vide celle qui était
+restée retenue sur le broker.
+
+> **Avant la mise à jour**, si vous avez changé `discovery_prefix` : vérifiez qu'il est bien celui de
+> l'intégration MQTT de Home Assistant. Si Home Assistant écoute encore `homeassistant/`, ses entités
+> MyElectricalData n'existaient que grâce à la copie : le premier export les supprime (avec leurs
+> personnalisations). Alignez `discovery_prefix` sur Home Assistant, et elles sont recréées.
+
+---
+
+## Entités créées
+
+### PDL en production seule
+
+Un PDL sans consommation (`has_consumption` à faux, par exemple un point de production seule) n'est ni
+synchronisé en consommation, ni exporté en consommation :
+
+- aucun capteur de consommation, d'heures pleines / creuses, de puissance max ni de coût n'est publié ;
+  seuls ses capteurs de production le sont ;
+- les capteurs de consommation créés avant cette version sont retirés à chaque export (message de
+  découverte vide retenu, sans effet s'ils n'existent plus) ;
+- l'import vers le panneau Énergie n'écrit ni série de consommation ni série de coût pour ce PDL. Les
+  statistiques déjà présentes dans Home Assistant restent : rien n'est supprimé, et l'import **Complet**
+  les épargne aussi quand il efface le préfixe (leur historique s'arrête à la dernière heure importée).
+
+Un PDL absent de la base locale garde le comportement par défaut : consommation active.
+
+### Identifiant des entités (`entity_id`)
+
+Chaque entité est créée avec l'`entity_id` `sensor.<unique_id>`, par exemple
+`sensor.myelectricaldata_linky_12345678901234_consumption`. Ce sont les identifiants listés ci-dessous
+et affichés par la page Home Assistant de l'interface.
+
+> **Installation antérieure.** Home Assistant ne fixe l'`entity_id` qu'à la première découverte.
+> Les entités créées avant cette version gardent l'identifiant que Home Assistant avait dérivé du nom
+> de l'appareil et du capteur, par exemple `sensor.linky_12345678901234_consumption`. Pour les aligner,
+> renommez-les dans Paramètres > Entités (l'historique est conservé), ou supprimez-les puis relancez
+> un export.
+
+L'identifiant suggéré passe par `default_entity_id` (Home Assistant 2025.10 et plus) et par
+`object_id` (versions antérieures).
+
+### Linky (appareil « Linky {pdl} »)
+
+| Entity ID | Unité | Description |
+|-----------|-------|-------------|
+| `sensor.myelectricaldata_linky_{pdl}_consumption` | kWh | Consommation de la veille, historique en attributs (compatible content-card-linky) |
+| `sensor.myelectricaldata_linky_{pdl}_consumption_last7day` | kWh | Total des 7 derniers jours |
+| `sensor.myelectricaldata_linky_{pdl}_consumption_last14day` | kWh | Total des 14 derniers jours |
+| `sensor.myelectricaldata_linky_{pdl}_consumption_last30day` | kWh | Total des 30 derniers jours |
+| `sensor.myelectricaldata_linky_{pdl}_production` | kWh | Production de la veille, historique en attributs |
+| `sensor.myelectricaldata_linky_{pdl}_production_last{7,14,30}day` | kWh | Totaux de production |
+| `sensor.myelectricaldata_linky_{pdl}_cost` | EUR | Coût de la veille, selon l'offre sélectionnée sur le PDL |
+| `sensor.myelectricaldata_linky_{pdl}_cost_{tarif}` | EUR | Coût de la veille par tarif (`hp`, `hc`), uniquement avec le détail horaire de la veille |
+| `sensor.myelectricaldata_linky_{pdl}_max_power` | VA | Puissance maximale atteinte (jour le plus récent des 31 derniers), historique en attributs |
+| `binary_sensor.myelectricaldata_linky_{pdl}_max_power_over` | - | Allumé quand cette puissance dépasse la puissance souscrite (absent sans puissance souscrite connue) |
+
+La valeur d'un jour vient du relevé quotidien d'Enedis. Quand il n'est pas encore arrivé (la veille
+n'est souvent disponible que par la courbe de charge), l'export additionne la courbe de ce jour, à
+condition qu'elle soit complète : un jour dont il manque des créneaux n'est pas pris pour la veille,
+l'export reste alors sur le dernier jour connu plutôt que de publier un total trop bas. Les cumuls de
+la semaine, du mois et de l'année suivent la même règle.
+
+Les capteurs de coût n'ont pas de `state_class` : leur état est le coût de la veille, qui monte et
+descend, et le recorder en déduirait une somme fausse. L'historique long terme du coût passe par les
+statistiques du panneau Énergie (voir plus bas), qui portent leur propre somme. Sans offre
+sélectionnée sur le PDL, le capteur utilise les prix de la configuration de l'export, à défaut un
+prix par défaut (0,2516 EUR/kWh en Base, grille par défaut en Tempo) : c'est une estimation, alors
+que l'import des statistiques n'invente aucun prix.
+
+La puissance maximale lit la puissance souscrite du contrat (et non celle du PDL, qui peut être
+périmée). Elle expose en attributs `value_kva`, `subscribed_power_kva`, `is_over_subscribed`,
+`load_ratio_percent`, `history_va` et `history_kva`. Sans historique de puissance maximale, aucun
+capteur n'est créé.
+
+Les attributs annuels du capteur `consumption` suivent le vocabulaire de la carte content-card-linky :
+`current_year` (année civile en cours), `current_year_last_year` (même période l'an dernier),
+`yearly_evolution` (écart en %) et `last_year` (année civile précédente complète, du 1er janvier au
+31 décembre, en kWh).
+
+Les attributs mensuels et hebdomadaires comparent toujours des périodes de même longueur, arrêtées
+au dernier jour qui a des données :
+
+- `current_month` : du 1er du mois en cours au dernier jour connu ; `current_month_last_year` : la
+  même période l'an dernier (le 2 décembre, le seul 1er décembre de l'an dernier, et non tout le
+  mois) ; `current_month_evolution` : écart en %. Le 1er du mois, aucun jour n'est encore écoulé :
+  les deux valeurs et l'évolution valent 0.
+- `last_month` et `last_month_last_year` : le mois précédent complet et le même mois l'an dernier ;
+  `monthly_evolution` : écart en %.
+- `current_week` : du lundi au dernier jour connu ; `last_week` : la semaine précédente complète ;
+  `current_week_evolution` : écart en % avec les mêmes jours de la semaine précédente (un mardi, les
+  données vont jusqu'au lundi : le lundi contre le lundi de la semaine d'avant), pas avec `last_week`.
+
+### Heures pleines / heures creuses
+
+Pour un contrat à heures creuses, l'export publie en plus 8 capteurs (`kWh`, classe `energy`, `total`),
+calculés à partir des données détaillées (courbe de charge, 30 min ou 15 min selon le compteur) :
+
+| Entity ID | Description |
+|-----------|-------------|
+| `sensor.myelectricaldata_linky_{pdl}_consumption_{periode}_hp` | Consommation en heures pleines |
+| `sensor.myelectricaldata_linky_{pdl}_consumption_{periode}_hc` | Consommation en heures creuses |
+
+`{periode}` vaut `yesterday`, `this_week`, `this_month` ou `this_year`.
+
+Les offres suivantes sont ventilées en heures pleines / heures creuses : `HC_HP`, `HC_WEEKEND`,
+`HC_NUIT_WEEKEND`, `WEEKEND`, `EJP`, `SEASONAL`, `ZEN_FLEX`. `HC_NUIT_WEEKEND` compte le samedi et le
+dimanche entièrement en heures creuses. `TEMPO` garde ses 6 séries (couleur x période) et `BASE` une
+seule série. Les plages d'heures creuses sont celles du contrat Enedis. À défaut, le panneau Énergie
+utilise 22h-6h. Aucun capteur HP/HC n'est publié pour une offre BASE.
+
+L'option tarifaire du PDL est lue dans cet ordre :
+
+1. l'option fournisseur transmise par la passerelle ;
+2. à défaut, le type de l'offre sélectionnée sur le PDL dans le client (`TEMPO`, `HC_HP`…) ;
+3. à défaut, l'option portée par le contrat Enedis. En mode client, c'est en général le code
+   d'acheminement (ex. `BTINFMUDT`), qui n'est pas une option fournisseur : le PDL est alors exporté
+   en `BASE`, avec un avertissement `[TARIFF] Option tarifaire non reconnue` dans les logs.
+
+Une offre de type inconnu donne aussi `BASE`, avec le même avertissement. Pour un PDL Tempo sans plage
+d'heures creuses connue, la carte linky et le panneau Énergie prennent 22h-6h, les heures creuses de
+l'option Tempo. Une offre HC/HP sans plage connue n'en affiche aucune sur la carte linky, alors que le
+panneau Énergie prend 22h-6h.
+
+Quand une plage d'heures creuses commence ou finit au milieu d'un créneau de 30 min (par exemple
+23h32-5h32), ce créneau est réparti au prorata des minutes : 23h30-0h00 compte pour 28/30 en heures
+creuses et 2/30 en heures pleines. Les plages calées sur la demi-heure (22h00-6h00, 22h30-6h30) ne
+changent pas.
+
+Le pas de la courbe est lu relevé par relevé (champ `interval_length` d'Enedis) : une journée qui
+mélange des créneaux de 30 min et de 15 min, ou un relevé isolé à 15 min, est comptée au pas réel
+de chaque relevé. Un relevé sans pas déclaré prend le pas déduit des seuls relevés dans ce cas.
+
+Exception : avec l'offre EDF Zen Flex sélectionnée sur le PDL, les heures creuses suivent la grille
+du fournisseur, 17 h par jour, tous les jours (13h-18h et 20h-8h), et non les plages du contrat
+Enedis. Si l'offre définit ses propres plages (`hc_schedules`), ce sont elles qui s'appliquent.
+
+> **Mise à jour depuis une version antérieure.** Un contrat à heures creuses était auparavant exporté
+> en une seule série (`<prefix>:consumption_<pdl>_base`). Il l'est désormais en deux séries
+> (`<prefix>:consumption_<pdl>_hc` et `_hp`). Lancez un import complet des statistiques, puis
+> reconfigurez le panneau Énergie avec ces deux séries : l'ancienne série `_base` n'est plus alimentée.
+
+### Tempo (appareils « RTE Tempo » et « EDF Tempo »)
+
+| Entity ID | Valeurs | Description |
+|-----------|---------|-------------|
+| `sensor.myelectricaldata_tempo_today` | `BLUE` / `WHITE` / `RED` / `Inconnu` | Couleur du jour (`color_fr` en attribut) |
+| `sensor.myelectricaldata_tempo_tomorrow` | `BLUE` / `WHITE` / `RED` / `Inconnu` | Couleur du lendemain |
+| `sensor.myelectricaldata_tempo_days_{blue,white,red}` | jours | Jours consommés dans la saison |
+| `sensor.myelectricaldata_tempo_info` | | Synthèse de la saison en attributs |
+| `sensor.myelectricaldata_tempo_price_{couleur}_{hc,hp}` | EUR/kWh | Prix Tempo (ex. `price_red_hp`) |
+
+Les prix `tempo_price_*` suivent, dans cet ordre : l'offre Tempo sélectionnée sur un PDL exporté, puis
+l'offre EDF Tempo en vigueur du catalogue (offre active, `valid_from` passé, `valid_to` absent ou futur,
+les six prix renseignés), puis, en dernier repli, la grille réglementée codée dans l'application. L'attribut
+`source` des capteurs le dit : `selected_offer`, `regulated_offer` (avec `offer_name`) ou `default`. Un
+PDL Tempo sans offre sélectionnée publie donc la grille EDF du catalogue, plus une grille figée.
+
+Les attributs `days_blue`, `days_white` et `days_red` de `tempo_info` suivent le format de la carte
+content-card-linky : jours restants sur le quota de la saison, en texte (`288 / 300`). Les
+attributs `days_{couleur}_detail` donnent les valeurs numériques (`used`, `remaining`,
+`reserved_known_days`, `quota`).
+
+### Zen Flex (appareil « EDF Zen Flex »)
+
+Calendrier de l'offre EDF Zen Week-End Option Flex, publié pour tous (comme Tempo), que le PDL ait
+cette offre ou non.
+
+| Entity ID | Valeurs | Description |
+|-----------|---------|-------------|
+| `sensor.myelectricaldata_zen_flex_today` | `ECO` / `SOBRIETE` / `BONUS` / `unknown` | Type du jour (`day_type_fr` et `date` en attributs) |
+| `sensor.myelectricaldata_zen_flex_tomorrow` | `ECO` / `SOBRIETE` / `BONUS` / `unknown` | Type du lendemain, `unknown` tant qu'EDF ne l'a pas publié |
+
+`unknown` signale un jour absent du calendrier : il n'est jamais supposé Éco.
+
+### EcoWatt (appareil « RTE EcoWatt »)
+
+| Entity ID | Valeurs | Description |
+|-----------|---------|-------------|
+| `sensor.myelectricaldata_ecowatt_j0` | 1 / 2 / 3 | Signal du jour, valeurs horaires en attributs |
+| `sensor.myelectricaldata_ecowatt_j1` | 1 / 2 / 3 | Signal du lendemain |
+| `sensor.myelectricaldata_ecowatt_j2` | 1 / 2 / 3 | Signal du surlendemain |
+
+L'attribut `forecast` suit le format de la carte content-card-linky : une clé par heure, de `00 h`
+à `23 h`. L'attribut `hourly_values` donne les mêmes valeurs sous forme de liste de 24 éléments.
+
+---
+
+## Panneau Énergie (statistiques)
+
+L'import WebSocket alimente des statistiques externes, à sélectionner dans Paramètres > Tableaux de
+bord > Énergie :
+
+| Statistique | Description |
+|-------------|-------------|
+| `<prefix>:consumption_<pdl>_<série>` | Consommation par série (`base`, `hc`/`hp`, ou les 6 séries Tempo) |
+| `<prefix>:cost_<pdl>_<série>` | Coût de la série, en EUR |
+| `<prefix>:cost_<pdl>` | Coût total, toutes séries confondues, en EUR (entité « coûts totaux » du panneau Énergie) |
+| `<prefix>:production_<pdl>` | Production |
+
+Le coût utilise l'offre sélectionnée sur le PDL :
+
+- `SEASONAL` : prix d'hiver de novembre à mars, prix d'été d'avril à octobre ;
+- `HC_WEEKEND`, `WEEKEND`, `BASE_WEEKEND` : prix week-end le samedi et le dimanche (prix de semaine
+  s'il n'est pas renseigné) ;
+- `TEMPO` : prix de la couleur et de la période, ceux de l'offre sélectionnée ou, sans offre complète,
+  ceux de l'offre EDF Tempo du catalogue en vigueur le jour du coût (midi, heure de Paris) ;
+- EDF Zen Flex (`ZEN_FLEX`, ou offre nommée « Option Flex ») : prix Sobriété les jours Sobriété, prix
+  Éco les jours Éco et Bonus, d'après le calendrier synchronisé (la remise éventuelle des jours Bonus
+  n'est pas modélisée). Les prix Éco et Sobriété sont rangés dans les champs d'hiver et d'été de
+  l'offre : la saison au prix HP le plus élevé est la Sobriété. Les heures d'un jour absent du
+  calendrier (avant le lancement de l'offre en novembre 2023, ou pendant le rattrapage de l'historique)
+  restent sans coût, avec un avertissement dans les logs ; des prix HP identiques laissent la série
+  sans coût plutôt qu'avec un coût faux ;
+- autres offres : prix unique de la série.
+
+### Mode d'import
+
+- **Complet (réinitialise)** : supprime les statistiques du préfixe, puis réimporte tout l'historique
+  présent dans la base locale, chaque série partant de 0. Un échec de la suppression n'interrompt pas
+  l'import (avertissement dans les logs). Les séries de consommation et de coût d'un PDL en production
+  seule ne sont pas supprimées : l'import ne les réécrit plus
+  (voir [PDL en production seule](#pdl-en-production-seule)).
+- **Différentiel (rapide)** : lit dans Home Assistant la dernière heure et la dernière somme de chaque
+  série (consommation, coût et production, séparément), puis n'importe que les heures plus récentes,
+  en prolongeant cette somme. Une série sans point sur les 30 derniers jours (Tempo rouge d'avril à
+  octobre, PDL dont la synchronisation s'est arrêtée) est retrouvée sur l'historique mensuel de Home
+  Assistant. Sans aucune statistique existante pour les PDL importés, l'import différentiel devient un
+  import complet, sans aucune suppression. Si la lecture des statistiques échoue, l'import
+  différentiel s'arrête en erreur, sans rien écrire.
+
+L'export s'arrête à la première heure qu'il ne sait pas encore classer, et la reprend à l'import
+suivant : un jour Tempo postérieur au dernier jour connu du calendrier (couleur pas encore publiée),
+ou, pour le coût Zen Flex, un jour absent du calendrier après son premier jour connu (rattrapage en
+cours). Un jour Tempo manquant au milieu du calendrier est compté en bleu, avec un avertissement
+dans le résultat de l'import ; les jours antérieurs au calendrier sont aussi comptés en bleu.
+
+Limites du mode différentiel (un import **Complet** les rattrape) :
+
+- une heure déjà importée n'est jamais réécrite : une correction d'Enedis sur des données déjà
+  exportées (relevés quotidiens de J-1 ou J-2) n'est pas reprise ;
+- une série qui apparaît après coup (offre choisie plus tard pour le coût, production démarrée après
+  la consommation) commence à la date de reprise des autres séries du PDL, sans l'historique antérieur ;
+  c'est aussi le cas quand l'option tarifaire du PDL change (par exemple un PDL exporté en `BASE`
+  faute d'option, qui passe en Tempo ou en HC/HP une fois l'offre sélectionnée) : les nouvelles
+  séries démarrent à la date de reprise et la série `_base` n'est plus alimentée. Seul un import
+  Complet reconstruit l'historique des nouvelles séries, en effaçant d'abord toutes les statistiques
+  du préfixe ;
+- une série qui n'est plus alimentée (offre retirée, production arrêtée) fait relire la base locale
+  depuis sa dernière heure à chaque import, ce qui ralentit l'import sans fausser les sommes.
+
+---
+
+## Exemples
+
+### Carte d'entités
+
+```yaml
+type: entities
+title: MyElectricalData
+entities:
+  - entity: sensor.myelectricaldata_linky_12345678901234_consumption
+    name: Consommation d'hier
+  - entity: sensor.myelectricaldata_linky_12345678901234_consumption_this_month_hc
+    name: Heures creuses du mois
+  - entity: sensor.myelectricaldata_tempo_today
+    name: Tempo
+  - entity: sensor.myelectricaldata_ecowatt_j0
+    name: EcoWatt
+```
+
+### Notification Tempo rouge
+
+```yaml
+automation:
+  - alias: "Alerte Tempo rouge"
+    trigger:
+      - platform: state
+        entity_id: sensor.myelectricaldata_tempo_tomorrow
+        to: "RED"
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Tempo rouge demain"
+          message: "Pensez à réduire votre consommation."
+```
+
+### Signal EcoWatt rouge
+
+```yaml
+automation:
+  - alias: "EcoWatt rouge : réduire le chauffage"
+    trigger:
+      - platform: state
+        entity_id: sensor.myelectricaldata_ecowatt_j0
+        to: "3"
+    action:
+      - service: climate.set_temperature
+        target:
+          entity_id: climate.chauffage_salon
+        data:
+          temperature: 18
+```
+
+### Carte Lovelace communautaire
+
+Pour un affichage plus riche que la carte d'entités, [@Marlboro62](https://github.com/Marlboro62) maintient une carte Lovelace dédiée, [content-card-linky-new](https://github.com/Marlboro62/content-card-linky-new), avec une [démo en ligne](https://marlboro62.github.io/content-card-linky-new/docs/demo.html). Carte et démo sont non officielles, la démo affiche des données fictives : l'installation et la configuration sont décrites dans le dépôt de la carte.
+
+---
+
+## Dépannage
+
+### Aucune entité créée
+
+- Vérifier que `discovery_prefix` est celui de l'intégration MQTT de Home Assistant
+- Écouter le broker : `mosquitto_sub -v -t '<discovery_prefix>/sensor/#'` doit montrer les
+  configurations `.../config` retenues
+- Vérifier que l'intégration MQTT de Home Assistant est connectée au même broker
+
+### Les identifiants ne correspondent pas à la documentation
+
+Les entités créées par une version antérieure gardent leur ancien `entity_id` (voir
+[Identifiant des entités](#identifiant-des-entités-entity_id)).
+
+### Panneau Énergie vide ou sans coût
+
+- Vérifier `ha_url` et `ha_token` (erreur 401 : token invalide ou expiré)
+- Dans les logs, une passe Energy Dashboard affiche `[HA-WS] Lancement de l'import vers Energy Dashboard`
+  puis le nombre de statistiques importées. Si l'import n'a pas lieu, la raison est indiquée :
+  `[HA-WS] Import Energy Dashboard ignoré : URL et jeton Home Assistant manquants dans la configuration de l'export`
+  (ou `jeton … manquant`, ou `Energy Dashboard désactivé`). Une passe planifiée sans URL ou sans jeton
+  est alors en statut partiel, avec cette raison comme erreur
+- Sans offre sélectionnée sur le PDL, aucune statistique de coût n'est importée
+- Relancer un import complet des statistiques après un changement d'offre
+
+### Consommation négative ou totaux doublés dans le panneau Énergie
+
+Avant la version qui corrige l'import différentiel, chaque import différentiel faisait repartir les
+séries de 0 (une chute de plusieurs milliers de kWh, vue comme une consommation négative) et
+réimportait des heures déjà présentes (totaux annuels deux à trois fois trop élevés). Les séries
+touchées gardent ces valeurs : lancer **une fois** un import en mode **Complet (réinitialise)**, qui les
+supprime et les reconstruit, puis revenir au mode différentiel. Seules les heures encore présentes
+dans la base locale sont réimportées.
+
+---
+
+## Code source
+
+```
+apps/api/src/services/exporters/home_assistant.py
+```

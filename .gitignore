@@ -1,2 +1,85 @@
-# Bytecode of the python helpers in the addons, which rootfs/ copies into the image
+# Environment variables
+.env
+.env.local
+.env.*.local
+.env.local-client
+apps/api/.env
+apps/web/.env
+
+# Garder les exemples .env.docker mais ignorer les versions locales modifiées
+# apps/api/.env.docker
+# apps/web/.env.docker
+
+# Python
 __pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+.uv/
+
+# Node
+node_modules/
+dist/
+.cache/
+.parcel-cache/
+.vite/
+
+# Database
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+apps/api/data/*.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+@eaDir/
+
+# Docker
+docker-compose.override.yml
+
+# Conductor
+.conductor-ports
+
+# Logs
+*.log
+logs/
+
+# Build artifacts
+build/
+dist/
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+coverage/
+
+# Caddy
+caddy_data/
+caddy_config/
+
+.env.api
+.env.web
+
+tmp/
+
+# Git worktrees (Crystal)
+/worktrees/
+/worktree-*/
+
+# Dossiers temporaires de apps/web/tests/entrypoint.test.sh
+.entrypoint-test.*

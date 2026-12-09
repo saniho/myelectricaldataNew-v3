@@ -1,0 +1,311 @@
+"""Logging configuration for FastAPI application."""
+
+# Logs INFO+ also kept in Valkey for the admin page: one capped list per level (MED-89)
+import json
+import logging
+import os
+import queue
+import sys
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
+
+if TYPE_CHECKING:
+    from .services.cache import CacheService
+
+# Log directory and file
+LOG_DIR = Path("/logs")
+LOG_FILE = LOG_DIR / "app.log"
+
+# Redis TTL for logs: 24 hours (renewed on each new line of the level)
+LOG_RETENTION_SECONDS = 24 * 60 * 60
+
+# Redis key of the capped list of a level: logs:<level>
+LOG_KEY_PREFIX = "logs:"
+LOG_LEVELS = ("debug", "info", "warning", "error", "critical")
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.environ.get(name, default)))
+    except ValueError:
+        return default
+
+
+# Max entries kept per level: info is chatty, warning/error are rare and worth a longer history
+LOG_MAX_ENTRIES_PER_LEVEL = _env_int("LOG_MAX_ENTRIES_PER_LEVEL", 1000)
+LOG_MAX_ENTRIES_BY_LEVEL = {
+    "warning": _env_int("LOG_MAX_ENTRIES_WARNING", 5000),
+    "error": _env_int("LOG_MAX_ENTRIES_ERROR", 5000),
+    "critical": _env_int("LOG_MAX_ENTRIES_ERROR", 5000),
+}
+
+# Pending lines waiting for the writer thread; beyond, new lines are dropped (Valkey slow or down)
+LOG_QUEUE_SIZE = 10000
+
+
+def log_list_key(level: str) -> str:
+    """Valkey key of the list holding the logs of a level."""
+    return f"{LOG_KEY_PREFIX}{level.strip().lower()}"
+
+
+def max_entries_for(level: str) -> int:
+    """Cap of the list of a level."""
+    return LOG_MAX_ENTRIES_BY_LEVEL.get(level.strip().lower(), LOG_MAX_ENTRIES_PER_LEVEL)
+
+
+def store_log_entry(
+    client: Any,
+    level: str,
+    entry_json: str,
+    max_entries: int | None = None,
+    ttl: int = LOG_RETENTION_SECONDS,
+) -> None:
+    """Push a log entry at the head of its level list, capped and with a TTL, in one round trip."""
+    key = log_list_key(level)
+    cap = max_entries if max_entries is not None else max_entries_for(level)
+    pipe = client.pipeline(transaction=False)
+    pipe.lpush(key, entry_json)
+    pipe.ltrim(key, 0, cap - 1)
+    pipe.expire(key, ttl)
+    pipe.execute()
+
+
+class LocalTimeFormatter(logging.Formatter):
+    """Custom formatter that uses Europe/Paris timezone and centers the level name."""
+
+    def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
+        """Format time with Europe/Paris timezone."""
+        dt = datetime.fromtimestamp(record.created, tz=ZoneInfo("Europe/Paris"))
+        if datefmt:
+            return dt.strftime(datefmt)
+        return dt.isoformat()
+
+    def format(self, record: logging.LogRecord) -> str:
+        """Format the record with perfectly centered level name."""
+        # Custom centering to ensure true symmetry
+        levelname = record.levelname
+        width = 10
+        total_padding = width - len(levelname)
+
+        # Split padding evenly, but put extra space on the LEFT for odd numbers
+        # This makes WARNING look centered: "  WARNING  " (2 left, 2 right)
+        left_padding = (total_padding + 1) // 2  # Round up
+        right_padding = total_padding // 2  # Round down
+
+        record.levelname = " " * left_padding + levelname + " " * right_padding
+        return super().format(record)
+
+
+class SQLAlchemyFilter(logging.Filter):
+    """Filter to exclude SQLAlchemy query logs unless DEBUG_SQL is enabled."""
+
+    def __init__(self, debug_sql: bool = False):
+        super().__init__()
+        self.debug_sql = debug_sql
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        # If DEBUG_SQL is True, allow all logs
+        if self.debug_sql:
+            return True
+
+        # Filter out SQLAlchemy query logs (engine, pool, orm)
+        if (
+            record.name.startswith("sqlalchemy.engine")
+            or record.name.startswith("sqlalchemy.pool")
+            or record.name.startswith("sqlalchemy.orm")
+        ):
+            return False
+
+        return True
+
+
+class RedisLogHandler(logging.Handler):
+    """Handler that stores logs in Valkey, one capped list per level, through a single writer thread."""
+
+    def __init__(self, cache_service: "CacheService", redis_url: str) -> None:
+        super().__init__()
+        self.cache_service = cache_service
+        self.redis_url = redis_url
+        self._queue: queue.Queue[tuple[str, str] | None] = queue.Queue(maxsize=LOG_QUEUE_SIZE)
+        self._client: Any = None
+        self._writer = threading.Thread(target=self._write_loop, name="redis_log", daemon=True)
+        self._writer.start()
+
+    def _connect(self) -> Any:
+        """Open the Valkey connection once, reused for every line (sync client: no event loop per line)."""
+        if self._client is None:
+            import redis
+
+            self._client = redis.Redis.from_url(
+                self.redis_url,
+                decode_responses=False,
+                socket_connect_timeout=1,  # Fast timeout
+                socket_timeout=1,
+            )
+        return self._client
+
+    def _write_loop(self) -> None:
+        while True:
+            item = self._queue.get()
+            try:
+                if item is None:
+                    return
+                level, entry_json = item
+                store_log_entry(self._connect(), level, entry_json)
+            except Exception:
+                # Silently ignore errors (Valkey down): the line stays in stdout and the log file
+                pass
+            finally:
+                self._queue.task_done()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Queue the log record for the writer thread (never blocks the caller)."""
+        if not self.cache_service.redis_client:
+            return
+
+        try:
+            # Filter out HTTP request logs for specific endpoints to avoid recursion
+            message = record.getMessage()
+            # Match HTTP method patterns like "GET /admin/logs", "POST /admin/logs", etc.
+            http_patterns = [
+                'GET /admin/logs', 'POST /admin/logs', 'PUT /admin/logs', 'DELETE /admin/logs',
+                'PATCH /admin/logs', 'HEAD /admin/logs', 'OPTIONS /admin/logs',
+                'GET /ping', 'POST /ping', 'HEAD /ping'
+            ]
+            if any(pattern in message for pattern in http_patterns):
+                return
+
+            # Get original levelname (strip whitespace if formatter added it)
+            original_levelname = record.levelname.strip()
+
+            # Create simple formatted message without modifying record
+            dt = datetime.fromtimestamp(record.created, tz=ZoneInfo("Europe/Paris"))
+
+            # Create log entry with just the raw message (no timestamp, level, or logger prefix)
+            log_entry = {
+                "timestamp": dt.isoformat(),
+                "level": original_levelname,
+                "logger": record.name,
+                "message": message,  # Store only the raw log message
+                "pathname": record.pathname,
+                "lineno": record.lineno,
+                "funcName": record.funcName,
+            }
+
+            # Add exception info if available
+            if record.exc_info:
+                log_entry["exception"] = logging.Formatter().formatException(record.exc_info)
+
+            self._queue.put_nowait((original_levelname, json.dumps(log_entry)))
+
+        except Exception:
+            # Silently ignore errors (queue full included) to avoid breaking the application
+            pass
+
+    def flush(self) -> None:
+        """Wait until every queued line has been written (or dropped)."""
+        if self._writer.is_alive():
+            self._queue.join()
+
+    def close(self) -> None:
+        """Stop the writer thread after the pending lines, then close the connection."""
+        try:
+            if self._writer.is_alive():
+                self._queue.put(None, timeout=1)
+                self._writer.join(timeout=2)
+            if self._client is not None:
+                self._client.close()
+        except Exception:
+            pass
+        finally:
+            super().close()
+
+
+def setup_logging(debug_sql: bool = False, cache_service: "CacheService | None" = None, redis_url: str | None = None) -> None:
+    """Configure logging to write to file, stdout, and Redis.
+
+    Args:
+        debug_sql: If True, show SQLAlchemy query logs. If False, hide them.
+        cache_service: Cache service instance for Redis logging. If None, Redis logging is disabled.
+        redis_url: Redis URL for log storage. Required if cache_service is provided.
+    """
+    # Create log directory if it doesn't exist
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Define log format with centered levelname before module name
+    # The levelname is centered to 10 characters in the LocalTimeFormatter.format() method
+    log_format = "%(asctime)s - %(levelname)s - %(name)s - %(message)s"
+    date_format = "%Y-%m-%d %H:%M:%S"
+
+    # Create formatters with local timezone
+    formatter = LocalTimeFormatter(log_format, datefmt=date_format)
+
+    # Create SQL filter
+    sql_filter = SQLAlchemyFilter(debug_sql=debug_sql)
+
+    # File handler - writes to /logs/app.log
+    file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
+    file_handler.setLevel(logging.DEBUG)
+    file_handler.setFormatter(formatter)
+    file_handler.addFilter(sql_filter)
+
+    # Console handler - writes to stdout
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(logging.INFO)
+    console_handler.setFormatter(formatter)
+    console_handler.addFilter(sql_filter)
+
+    # Configure root logger
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.DEBUG)
+
+    # Remove existing handlers to avoid duplicates
+    root_logger.handlers.clear()
+
+    # Add file and console handlers
+    root_logger.addHandler(file_handler)
+    root_logger.addHandler(console_handler)
+
+    # Add Redis handler if cache service is available
+    if cache_service and cache_service.redis_client and redis_url:
+        redis_handler = RedisLogHandler(cache_service, redis_url)
+        redis_handler.setLevel(logging.INFO)  # Only store INFO and above in Redis
+        # Use a simple formatter for Redis (no centered levelname)
+        redis_formatter = logging.Formatter(log_format, datefmt=date_format)
+        redis_handler.setFormatter(redis_formatter)
+        redis_handler.addFilter(sql_filter)
+        root_logger.addHandler(redis_handler)
+
+    # Configure all application loggers to propagate to root
+    app_loggers = [
+        "src",
+        "uvicorn",
+        "uvicorn.access",
+        "uvicorn.error",
+        "fastapi",
+        "sqlalchemy",
+    ]
+
+    for logger_name in app_loggers:
+        logger = logging.getLogger(logger_name)
+        logger.handlers.clear()
+        logger.setLevel(logging.DEBUG)
+        logger.propagate = True
+
+    # MED-164 : à DEBUG, SQLAlchemy fabrique un LogRecord par requête et par ligne de résultat, que
+    # sql_filter jette ensuite (environ 6 % du temps actif de la boucle mesuré par py-spy en prod).
+    # Sans DEBUG_SQL, seuls ses avertissements et erreurs sont produits.
+    if not debug_sql:
+        logging.getLogger("sqlalchemy").setLevel(logging.WARNING)
+
+    debug_status = "enabled" if debug_sql else "disabled"
+    redis_status = "enabled" if (cache_service and cache_service.redis_client) else "disabled"
+    logging.info(
+        "Logging configured - writing to %s, stdout, and Redis (SQL queries: %s, Redis logs: %s)",
+        LOG_FILE,
+        debug_status,
+        redis_status,
+    )

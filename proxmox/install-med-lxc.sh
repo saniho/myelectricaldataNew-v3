@@ -1,5 +1,7 @@
 #!/bin/bash
-# Crée un LXC Debian avec MyElectricalData new : build, test et mise à jour automatique.
+# Crée un LXC Debian avec MyElectricalData (application autonome) : build, test et
+# mise à jour automatique. Pas d'add-on Home Assistant, pas de PostgreSQL : un seul
+# conteneur Docker avec SQLite.
 #
 # À exécuter sur l'hôte Proxmox VE, en root :
 #   ./install-med-lxc.sh                     # CTID 200, IP via DHCP, stockage détecté
@@ -18,7 +20,7 @@ DISK="${DISK:-8}"
 MEM="${MEM:-4096}"
 CORES="${CORES:-2}"
 IP="${IP:-dhcp}"
-CT_HOSTNAME="${CT_HOSTNAME:-med-test}"
+CT_HOSTNAME="${CT_HOSTNAME:-med}"
 UNPRIVILEGED="${UNPRIVILEGED:-0}"
 REPO_RAW="https://raw.githubusercontent.com/saniho/myelectricaldataNew-v3/master"
 
@@ -101,4 +103,4 @@ echo "  Interface : http://$ip:8100"
 echo "  Ping      : http://$ip:8100/api/ping"
 echo "  Mises à jour : toutes les 6 h (journal : pct exec $CTID -- journalctl -u med-update)"
 echo "  Logs      : pct exec $CTID -- docker logs -f med-test"
-echo "  Identifiants Enedis : pct exec $CTID -- nano /opt/med/data/options.json (puis relancer la MAJ)"
+echo "  Identifiants Enedis : pct exec $CTID -- nano /opt/med/data/.env (puis relancer la MAJ)"

@@ -1,0 +1,361 @@
+# Intégration VictoriaMetrics
+
+## Vue d'ensemble
+
+L'intégration VictoriaMetrics permet d'exporter vos données vers une base de données time-series, idéale pour le monitoring long terme et la visualisation avec Grafana.
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    INTÉGRATION VICTORIAMETRICS                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  MyElectricalData Client          VictoriaMetrics         Grafana           │
+│  ━━━━━━━━━━━━━━━━━━━━━━           ━━━━━━━━━━━━━━━━        ━━━━━━━           │
+│                                                                             │
+│  ┌─────────────┐                  ┌─────────────┐        ┌──────────┐       │
+│  │ PostgreSQL  │                  │ Time-Series │        │ Dashboards│      │
+│  │             │                  │ Storage     │        │          │       │
+│  │ consumption │───────────────▶  │             │───────▶│ 📊 Conso │       │
+│  │ production  │  POST /write     │ Metrics     │  Query │ 📈 Prod  │       │
+│  │ tempo       │                  │             │        │ 🎨 Tempo │       │
+│  │ ecowatt     │                  │             │        │          │       │
+│  └─────────────┘                  └─────────────┘        └──────────┘       │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Prérequis
+
+1. VictoriaMetrics single-node ou cluster
+2. Accès réseau depuis le client MyElectricalData
+3. (Optionnel) Grafana pour la visualisation
+
+### Installation VictoriaMetrics
+
+```bash
+# Docker simple
+docker run -d -p 8428:8428 \
+  -v vmdata:/victoria-metrics-data \
+  victoriametrics/victoria-metrics
+
+# Docker Compose (avec rétention 1 an)
+# Voir docker-compose.yml
+```
+
+---
+
+## Configuration
+
+La configuration se fait uniquement dans l'interface web : aucune variable d'environnement ne règle
+l'exportateur.
+
+1. Ouvrir la page **VictoriaMetrics** (menu latéral)
+2. Renseigner :
+   - **URL VictoriaMetrics** : `http://victoriametrics:8428`
+   - **Base de données** : `myelectricaldata` par défaut. VictoriaMetrics n'a pas de bases : la valeur
+     est ajoutée à chaque série comme label `db` (voir [Labels](#labels))
+   - **Utilisateur** / **Mot de passe** : seulement si la cible exige une authentification basique.
+     Ils ne sont envoyés que si les deux sont remplis
+3. **Sauvegarder**, puis cliquer sur **Tester**
+
+### Bouton Tester
+
+Il envoie une écriture **vide** au même endpoint que l'export (`POST {url}/write?db=<base>`, mêmes
+identifiants) : la cible vérifie l'authentification et la base, sans rien enregistrer. Il obtient donc
+le même statut que l'écriture réelle pour l'accès, les identifiants et la base. Il ne valide pas le
+contenu des points : une cible qui refuse les données elles-mêmes (par exemple InfluxDB, mesure
+existante dont un champ a un autre type) passe le test puis refuse l'export, le message d'erreur de
+l'export est alors dans les journaux de l'API. En cas de refus du test, le message donne la cause :
+
+| Statut | Cause probable | Correction |
+| --- | --- | --- |
+| 401 ou 403 | identifiants refusés | InfluxDB 2.x : un **jeton API** en mot de passe ; sinon vérifier utilisateur et mot de passe |
+| 404 | base introuvable, ou chemin de l'URL faux | InfluxDB 1.8 : `CREATE DATABASE` ; InfluxDB 2.x : nom exact d'un bucket ; l'URL est celle du service, sans chemin |
+| autre | refus de la cible | lire le statut et les journaux de la cible |
+
+Une cible injoignable (URL ou port faux, DNS) donne une erreur de connexion.
+
+### Écrire dans InfluxDB
+
+L'exportateur parle le line protocol d'InfluxDB (`POST {url}/write?db=<base>`) : il écrit aussi dans
+une vraie InfluxDB, sans connecteur dédié. Testé avec InfluxDB 1.8.10 et 2.10.1 (écriture puis
+relecture des points côté base).
+
+| Champ | InfluxDB 1.8 | InfluxDB 2.x |
+| --- | --- | --- |
+| **URL VictoriaMetrics** | `http://<hôte>:8086` | `http://<hôte>:8086` |
+| **Base de données** | une base existante (voir ci-dessous) | le **nom du bucket** |
+| **Utilisateur** | si l'authentification est activée | n'importe quelle valeur |
+| **Mot de passe** | si l'authentification est activée | un **jeton API** InfluxDB |
+
+- **InfluxDB 1.8** : la base doit être créée avant le premier export, sinon l'écriture échoue en 404 :
+
+  ```bash
+  curl -XPOST http://<hôte>:8086/query --data-urlencode "q=CREATE DATABASE myelectricaldata"
+  ```
+
+- **InfluxDB 2.x** : l'identifiant et le mot de passe du compte admin sont refusés (401), seul le
+  jeton API passe en mot de passe. Une base qui n'est pas le nom d'un bucket donne une erreur 404.
+- **Politique de rétention** : ne la mettez pas dans le champ « Base de données » (`enedis/autogen`
+  donne une erreur 404 « database not found ») : saisissez le nom de la base seul (`enedis`). L'exportateur n'envoie que le paramètre
+  `db`, jamais `rp` : les points partent dans la politique de rétention par défaut de la base.
+- Le bouton **Tester** détecte ces deux cas (401 et 404) avant le premier export.
+- Dans InfluxDB, les données gardent la forme mesure + champs (`electricity_consumption`, champ
+  `value_kwh`) au lieu des noms de séries VictoriaMetrics décrits plus bas.
+- Les mesures (`electricity_*`) ne sont pas celles du client V1 : voir
+  [Migrer depuis la V1](../migration-v1.md).
+
+---
+
+## Métriques exportées
+
+### Ce qui est envoyé
+
+À chaque export, l'exportateur écrit en line protocol des **mesures** avec des **tags** et des
+**champs**. VictoriaMetrics range chaque champ dans une série nommée `<mesure>_<champ>` et ajoute le
+label `db` :
+
+```text
+# line protocol envoyé
+electricity_consumption,granularity=daily,usage_point_id=12345678901234 value_wh=12000i,value_kwh=12.0 1733266800000000000
+
+# séries obtenues dans VictoriaMetrics
+electricity_consumption_value_wh{db="myelectricaldata",granularity="daily",usage_point_id="12345678901234"} 12000
+electricity_consumption_value_kwh{db="myelectricaldata",granularity="daily",usage_point_id="12345678901234"} 12
+```
+
+### Séries
+
+| Série (Wh et kWh) | Labels propres | Contenu |
+| --- | --- | --- |
+| `electricity_consumption_value_wh` / `_kwh` | `usage_point_id`, `granularity` | Consommation des 7 derniers jours, horodatée à la date (ou à l'heure de début du pas de 30 min) |
+| `electricity_production_value_wh` / `_kwh` | `usage_point_id`, `granularity` | Production, même découpage |
+| `electricity_stats_value_wh` / `_kwh` | `usage_point_id`, `direction`, `period` | Totaux de l'année, du mois et de la semaine en cours |
+| `electricity_linear_value_wh` / `_kwh` | `usage_point_id`, `direction`, `offset` | Totaux sur 12 mois glissants (`year`), puis sur les 3 fenêtres de 12 mois précédentes |
+| `electricity_tempo_value_wh` / `_kwh` | `usage_point_id`, `color`, `period` | Consommation par couleur Tempo, année et mois en cours |
+
+| Série | Labels propres | Contenu |
+| --- | --- | --- |
+| `tempo_color_color_value` | `day` | Couleur Tempo : 1 bleu, 2 blanc, 3 rouge, 0 inconnue |
+| `tempo_days_total` | `color` | Jours de la couleur déjà passés dans la saison (1er septembre au 31 août) |
+| `tempo_days_remaining` | `color` | Jours restants (quota moins jours passés) |
+| `tempo_days_quota` | `color` | Quota de la saison (300 bleus, 43 blancs, 22 rouges) |
+| `ecowatt_level` | `day`, `date` | Niveau EcoWatt du jour (1 vert, 2 orange, 3 rouge) |
+| `ecowatt_hourly_level` | `day`, `hour` | Niveau EcoWatt heure par heure |
+
+`tempo_color_color` existe aussi mais vaut toujours 0 : VictoriaMetrics ne garde pas la valeur texte
+du champ `color`. Utiliser `tempo_color_color_value`.
+
+Les séries `tempo_*` et `ecowatt*` sont globales (sans `usage_point_id`) et horodatées au moment de
+l'export, comme les `electricity_stats`, `electricity_linear` et `electricity_tempo`.
+
+### Labels
+
+| Label | Valeurs |
+| --- | --- |
+| `db` | valeur du champ **Base de données** (`myelectricaldata` par défaut), sur toutes les séries |
+| `usage_point_id` | identifiant du point de livraison (PDL) |
+| `granularity` | `daily` (un point par jour) ou `detailed` (un point par pas de 30 min) |
+| `direction` | `consumption` ou `production` |
+| `period` | `this_year`, `this_month`, `this_week` (`electricity_tempo` : les deux premiers) |
+| `offset` | `year`, `year_1`, `year_2`, `year_3` |
+| `color` | `BLUE`, `WHITE`, `RED` |
+| `day` | `today`, `tomorrow` (Tempo) ; `j0`, `j1`, `j2` (EcoWatt) |
+| `date` | date du signal EcoWatt (`2026-12-04`) |
+| `hour` | heure du signal EcoWatt (`0` à `23`) |
+
+---
+
+## API utilisée
+
+L'exportateur écrit en **line protocol InfluxDB** sur `POST {url}/write?db=<base>`
+(`Content-Type: text/plain`, authentification basique si configurée), par lots de 1000 lignes.
+VictoriaMetrics accepte ce format sur `/write`, sans configuration.
+
+```bash
+# Écriture manuelle, équivalente à une ligne de l'export
+curl -X POST "http://localhost:8428/write?db=myelectricaldata" \
+  -H "Content-Type: text/plain" \
+  --data-binary 'electricity_consumption,usage_point_id=12345678901234,granularity=daily value_wh=15200i,value_kwh=15.2'
+```
+
+La page **VictoriaMetrics** relit ensuite les séries par l'API Prometheus de VictoriaMetrics
+(`/api/v1/label/__name__/values`, puis `/api/v1/query`).
+
+---
+
+## Dashboards Grafana
+
+Datasource de type Prometheus pointant sur VictoriaMetrics (`http://victoriametrics:8428`).
+
+#### Consommation journalière (kWh)
+
+```promql
+sum by (usage_point_id) (electricity_consumption_value_kwh{granularity="daily"})
+```
+
+Les séries de consommation et de production portent la date de la mesure (hier au plus tard) : elles
+s'affichent dans un panneau « Time series », mais une requête instantanée (panneau « Stat ») ne les
+voit pas au-delà de 5 minutes. Pour la dernière valeur connue :
+
+```promql
+sum by (usage_point_id) (last_over_time(electricity_consumption_value_kwh{granularity="daily"}[2d]))
+```
+
+#### Consommation au pas de 30 minutes (kWh)
+
+```promql
+electricity_consumption_value_kwh{granularity="detailed"}
+```
+
+#### Totaux du mois en cours
+
+```promql
+electricity_stats_value_kwh{period="this_month"}
+```
+
+#### Consommation Tempo de l'année par couleur
+
+```promql
+sum by (color) (electricity_tempo_value_kwh{period="this_year"})
+```
+
+#### Jours Tempo restants
+
+```promql
+tempo_days_remaining
+```
+
+### Alertes Grafana
+
+#### Alerte Tempo Rouge demain
+
+```yaml
+# Grafana alerting rule
+alert: TempoRouge
+expr: tempo_color_color_value{day="tomorrow"} == 3
+for: 0m
+labels:
+  severity: warning
+annotations:
+  summary: "Jour Tempo Rouge"
+  description: "Demain est un jour Tempo Rouge, réduisez votre consommation"
+```
+
+#### Alerte EcoWatt
+
+```yaml
+alert: EcoWattAlerte
+expr: ecowatt_level{day="j1"} >= 2
+for: 0m
+labels:
+  severity: warning
+annotations:
+  summary: "Alerte EcoWatt niveau {{ $value }}"
+```
+
+Ces séries ne sont réécrites qu'à chaque export : une règle d'alerte doit tolérer l'intervalle entre
+deux exports (par exemple `last_over_time(tempo_color_color_value{day="tomorrow"}[1d]) == 3`).
+
+---
+
+## Rétention des données
+
+VictoriaMetrics supporte une rétention configurable :
+
+```bash
+# Docker avec rétention 2 ans
+docker run -d -p 8428:8428 \
+  -v vmdata:/victoria-metrics-data \
+  victoriametrics/victoria-metrics \
+  -retentionPeriod=24M
+```
+
+---
+
+## Architecture cluster
+
+Pour une haute disponibilité :
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      CLUSTER VICTORIAMETRICS                                │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  MyElectricalData                   VictoriaMetrics Cluster                 │
+│                                                                             │
+│  ┌─────────────┐                    ┌─────────────────────┐                 │
+│  │ Exporter    │                    │ vminsert (write)    │                 │
+│  │             │───────────────────▶│   ↓                 │                 │
+│  └─────────────┘                    │ vmstorage (x3)      │                 │
+│                                     │   ↓                 │                 │
+│  ┌─────────────┐                    │ vmselect (read)     │                 │
+│  │ Grafana     │◀───────────────────│                     │                 │
+│  └─────────────┘                    └─────────────────────┘                 │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+En cluster, l'écriture passe par vminsert, qui reçoit le line protocol sous
+`/insert/<compte>/influx/write` : renseigner l'URL `http://<vminsert>:8480/insert/0/influx`
+(l'exportateur y ajoute `/write`). La page VictoriaMetrics relit les séries sous `{url}/api/v1/...`,
+chemin que vminsert ne sert pas : la relecture se fait alors dans Grafana, branché sur vmselect
+(`http://<vmselect>:8481/select/0/prometheus`).
+
+---
+
+## Dépannage
+
+### Erreur "Connection refused"
+
+- Vérifier que VictoriaMetrics est démarré
+- Vérifier le port (8428 par défaut)
+- Si sur l'hôte Docker, utiliser `host.docker.internal`
+
+### Le test échoue en 401, 403 ou 404
+
+Voir [Bouton Tester](#bouton-tester) : identifiants ou jeton refusés (401, 403), base ou
+bucket introuvable (404).
+
+### Erreur "400 Bad Request"
+
+- La cible a refusé le contenu du line protocol : lire ses journaux, qui citent la ligne rejetée
+- Vérifier que l'URL pointe bien sur VictoriaMetrics ou InfluxDB (l'exportateur y ajoute `/write`)
+
+### Données non visibles dans Grafana
+
+- Vérifier que la datasource est configurée
+- Attendre au moins 30 secondes après l'export : par défaut, VictoriaMetrics ne rend pas aux
+  requêtes les points écrits depuis moins de 30 secondes (`-search.latencyOffset`)
+- Vérifier la plage de temps dans Grafana : la consommation est horodatée à sa date (jusqu'à 7 jours
+  en arrière), pas au moment de l'export
+
+### Test de l'API
+
+```bash
+# Écrire une métrique test (label db=test)
+curl -X POST "http://localhost:8428/write?db=test" \
+  -H "Content-Type: text/plain" \
+  --data-binary 'myelectricaldata_test,usage_point_id=test value=42'
+
+# La lire (au moins 30 secondes plus tard) : la série s'appelle <mesure>_<champ>
+curl "http://localhost:8428/api/v1/query" --data-urlencode 'query=myelectricaldata_test_value{db="test"}'
+```
+
+---
+
+## Code source
+
+L'exportateur VictoriaMetrics est implémenté dans :
+
+```
+apps/api/src/services/exporters/victoriametrics.py
+```
+
+- `test_connection` : écriture vide de contrôle (voir [Bouton Tester](#bouton-tester))
+- `run_full_export` : construit toutes les lignes (`_build_*_lines`), puis `_send_lines` les envoie
+  par lots de 1000 sur `POST {url}/write?db=<base>`
+- `_to_line_protocol` : une ligne `mesure,tag=valeur champ=valeur horodatage_ns`
+- `read_metrics` : relecture pour la page VictoriaMetrics (API Prometheus)

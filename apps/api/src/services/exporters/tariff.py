@@ -1,0 +1,420 @@
+"""Logique tarifaire partagée par les exporters (HP/HC, plages heures creuses)
+
+Point unique pour :
+- ramener une option tarifaire (PDL.pricing_option, EnergyOffer.offer_type) à une famille
+  d'export : BASE (1 série), HC_HP (2 séries hp/hc) ou TEMPO (6 séries couleur x période) ;
+- lire les plages heures creuses quel que soit leur format de stockage ;
+- ventiler des relevés détaillés (30 min) entre heures pleines et heures creuses, au prorata des
+  minutes quand une plage commence ou finit en cours de créneau (ex. 23h32-5h32).
+
+Formats de offpeak_hours rencontrés en base :
+- {"ranges": ["22:00-06:00", "12:00-14:00"]}       (routers/pdl.py, services/sync.py)
+- {"default": "HC (22H00-6H00)"}                  (brut Enedis)
+- {"default": "HC (2H30-6H30;13H00-15H00)"}       (brut Enedis multi-plages)
+- [{"start": "22:00", "end": "06:00"}, ...]       (ancien format)
+- ["22:00-06:00", ...]                            (liste de chaînes)
+
+Heures creuses saisonnières (réforme TURPE 7, à partir de novembre 2025) : clé « seasons » de
+PDL.offpeak_hours, saisie dans le client et conservée par la synchronisation :
+- {"ranges": [...], "seasons": {"since": "2026-11-01", "winter": ["0:00-6:00", "22:00-24:00"],
+  "summer": ["2:00-6:00", "11:00-15:00"]}}
+Hiver du 1er novembre au 31 mars, été du 1er avril au 31 octobre (CRE). Avant « since », ou pour
+une saison sans plage, les plages habituelles s'appliquent.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Any, Literal, Protocol
+
+logger = logging.getLogger(__name__)
+
+TariffFamily = Literal["BASE", "HC_HP", "TEMPO"]
+
+# Plage par défaut quand le contrat ne fournit aucune plage : 22h00 - 6h00
+DEFAULT_OFFPEAK_RANGES: list[tuple[int, int]] = [(22 * 60, 6 * 60)]
+# EDF Zen Week-End Option Flex : 17 h creuses par jour, tous les jours, HP de 8h à 13h et de 18h à 20h
+# (présentation EDF de l'offre ; grille fournisseur, distincte des plages HC du contrat Enedis)
+ZEN_FLEX_OFFPEAK_RANGES: list[tuple[int, int]] = [(13 * 60, 18 * 60), (20 * 60, 8 * 60)]
+
+
+def is_zen_flex_offer(offer_type: str | None, name: str | None) -> bool:
+    """Offre EDF Zen Week-End Option Flex : typée ZEN_FLEX (scraper EDF) ou SEASONAL nommée
+    « Option Flex » (offres servies par la passerelle)"""
+    return (offer_type or "").strip().upper() == "ZEN_FLEX" or "OPTION FLEX" in (name or "").upper()
+
+
+SEASONS_KEY = "seasons"
+# Saison estivale des heures creuses saisonnalisées : du 1er avril au 31 octobre
+SUMMER_MONTHS = frozenset(range(4, 11))
+
+
+def season_of(day: date) -> Literal["summer", "winter"]:
+    """Saison des heures creuses : été du 1er avril au 31 octobre, hiver du 1er novembre au 31 mars"""
+    return "summer" if day.month in SUMMER_MONTHS else "winter"
+
+
+class SeasonalRanges(list[tuple[int, int]]):
+    """Plages HC habituelles (contenu de la liste) et plages par saison à partir d'une date
+
+    S'utilise partout comme une liste de plages : is_offpeak, offpeak_fraction et
+    offpeak_slot_fraction choisissent les plages du jour (cf. ranges_for_day).
+    """
+
+    def __init__(
+        self,
+        base: Iterable[tuple[int, int]],
+        summer: list[tuple[int, int]] | None = None,
+        winter: list[tuple[int, int]] | None = None,
+        since: date | None = None,
+    ) -> None:
+        super().__init__(base)
+        self.summer = list(summer or [])
+        self.winter = list(winter or [])
+        self.since = since
+
+    def for_day(self, day: date) -> list[tuple[int, int]]:
+        if self.since is None or day >= self.since:
+            seasonal = self.summer if season_of(day) == "summer" else self.winter
+            if seasonal:
+                return seasonal
+        return list(self)
+
+
+def ranges_for_day(ranges: list[tuple[int, int]], day: date) -> list[tuple[int, int]]:
+    """Plages HC applicables au jour donné (saisonnières si définies, sinon les plages données)"""
+    return ranges.for_day(day) if isinstance(ranges, SeasonalRanges) else ranges
+
+
+def parse_seasons(raw: Any) -> dict[str, Any] | None:
+    """Lit la clé « seasons » de offpeak_hours : {"since": date|None, "summer": [...], "winter": [...]}
+
+    None quand aucune plage saisonnière n'est saisie.
+    """
+    if not isinstance(raw, dict) or not isinstance(raw.get(SEASONS_KEY), dict):
+        return None
+    seasons = raw[SEASONS_KEY]
+    summer = parse_offpeak_ranges(seasons.get("summer"))
+    winter = parse_offpeak_ranges(seasons.get("winter"))
+    if not summer and not winter:
+        return None
+    since = None
+    if seasons.get("since"):
+        try:
+            since = date.fromisoformat(str(seasons["since"])[:10])
+        except ValueError:
+            logger.warning(f"[TARIFF] Date de début des heures creuses saisonnières illisible : {seasons['since']!r}")
+    return {"since": since, "summer": summer, "winter": winter}
+
+
+def with_seasons(ranges: list[tuple[int, int]], raw: Any) -> list[tuple[int, int]]:
+    """Ajoute aux plages données les plages saisonnières de offpeak_hours (raw), s'il y en a
+
+    Sans plage habituelle, 22h-6h sert avant la date de début et pour une saison non saisie.
+    """
+    seasons = parse_seasons(raw)
+    if not seasons:
+        return ranges
+    return SeasonalRanges(ranges or DEFAULT_OFFPEAK_RANGES, seasons["summer"], seasons["winter"], seasons["since"])
+
+
+@dataclass(frozen=True)
+class TariffProfile:
+    """Famille d'export d'une option tarifaire
+
+    family: BASE, HC_HP ou TEMPO
+    weekend_offpeak: True si le samedi et le dimanche sont entièrement en heures creuses
+    """
+
+    family: TariffFamily
+    weekend_offpeak: bool = False
+
+
+class DetailedRecord(Protocol):
+    """Relevé détaillé (compatible ConsumptionData) : puissance moyenne en W sur l'intervalle"""
+
+    date: date
+    interval_start: str | None
+    value: int
+    raw_data: dict[str, Any] | None
+
+
+# Listes fermées : une option inconnue retombe en BASE plutôt que d'être devinée
+# (BASE_WEEKEND contient WEEKEND mais reste une offre à prix unique ; HC_WEEKEND et WEEKEND
+# ont des heures pleines le week-end, à un prix différent : HC/HP simple)
+_HC_HP_OPTIONS = frozenset(
+    {"HC_HP", "HC/HP", "HCHP", "EJP", "SEASONAL", "ZEN_FLEX", "HC_WEEKEND", "WEEKEND"}
+)
+_WEEKEND_OFFPEAK_OPTIONS = frozenset({"HC_NUIT_WEEKEND"})
+_BASE_OPTIONS = frozenset({"", "BASE", "BASE_WEEKEND"})
+
+
+def tariff_profile(pricing_option: str | None) -> TariffProfile:
+    """Ramène une option tarifaire à sa famille d'export
+
+    - TEMPO : 6 séries couleur x période
+    - HC_HP, HC/HP, HCHP, EJP, SEASONAL, ZEN_FLEX, HC_WEEKEND, WEEKEND : 2 séries hp/hc
+    - HC_NUIT_WEEKEND : 2 séries hp/hc, samedi et dimanche entièrement creux
+    - tout le reste (BASE, BASE_WEEKEND, None, inconnu) : 1 série base (inconnu : warning)
+    """
+    option = (pricing_option or "").strip().upper()
+    if "TEMPO" in option:  # même règle que l'ancien export Energy ("TEMPO" in pricing_option)
+        return TariffProfile("TEMPO")
+    if option in _WEEKEND_OFFPEAK_OPTIONS:
+        return TariffProfile("HC_HP", weekend_offpeak=True)
+    if option in _HC_HP_OPTIONS:
+        return TariffProfile("HC_HP")
+    if option not in _BASE_OPTIONS:
+        logger.warning(f"[TARIFF] Option tarifaire non reconnue {pricing_option!r} : export en BASE (une seule série)")
+    return TariffProfile("BASE")
+
+
+# "22:00-06:00", "22H00-6H00", "2h30 - 6h30", "22H-6H" : une plage par correspondance
+_RANGE_RE = re.compile(r"(\d{1,2})\s*[hH:]\s*(\d{2})?\s*-\s*(\d{1,2})\s*[hH:]\s*(\d{2})?")
+_INTERVAL_RE = re.compile(r"PT(\d+)([MH])")
+_DEFAULT_INTERVAL_MINUTES = 30
+
+
+def _minutes(hours: str, minutes: str | None) -> int | None:
+    h, m = int(hours), int(minutes or 0)
+    if h > 24 or m > 59 or (h == 24 and m != 0):
+        return None
+    return h * 60 + m
+
+
+def _ranges_from_text(text: str) -> list[tuple[int, int]]:
+    result = []
+    for match in _RANGE_RE.finditer(text):
+        start = _minutes(match.group(1), match.group(2))
+        end = _minutes(match.group(3), match.group(4))
+        if start is not None and end is not None:
+            result.append((start, end))
+    return result
+
+
+def parse_offpeak_ranges(raw: Any) -> list[tuple[int, int]]:
+    """Convertit offpeak_hours (tout format stocké) en plages (début, fin) en minutes depuis minuit
+
+    Une plage dont le début est après la fin passe minuit (22:00-06:00).
+    Format illisible : liste vide (l'appelant choisit son repli, ex. DEFAULT_OFFPEAK_RANGES).
+    """
+    if not raw:
+        return []
+    if isinstance(raw, str):
+        return _ranges_from_text(raw)
+    if isinstance(raw, dict):
+        if "start" in raw and "end" in raw:
+            return _ranges_from_text(f"{raw['start']}-{raw['end']}")
+        # {"ranges": [...]} d'abord ; vide ou absent : brut Enedis ({"default": "HC (...)"})
+        # ou plages par jour, on lit alors toutes les autres valeurs
+        ranges = parse_offpeak_ranges(raw.get("ranges"))
+        if ranges:
+            return ranges
+        return parse_offpeak_ranges([v for k, v in raw.items() if k not in ("ranges", SEASONS_KEY)])
+    if isinstance(raw, list):
+        result: list[tuple[int, int]] = []
+        for item in raw:
+            for r in parse_offpeak_ranges(item):
+                if r not in result:
+                    result.append(r)
+        return result
+    return []
+
+
+def is_offpeak(
+    day: date,
+    hour: int,
+    minute: int,
+    ranges: list[tuple[int, int]],
+    weekend_offpeak: bool = False,
+) -> bool:
+    """Indique si l'instant (day, hour:minute) tombe en heures creuses
+
+    Début de plage inclus, fin exclue. Aucune plage : jamais creux, sauf le week-end
+    pour une offre weekend_offpeak.
+    """
+    if weekend_offpeak and day.weekday() >= 5:
+        return True
+    t = hour * 60 + minute
+    for start, end in ranges_for_day(ranges, day):
+        if start > end:
+            if t >= start or t < end:
+                return True
+        elif start <= t < end:
+            return True
+    return False
+
+
+def offpeak_fraction(
+    day: date,
+    start_minute: int,
+    duration: int,
+    ranges: list[tuple[int, int]],
+    weekend_offpeak: bool = False,
+) -> float:
+    """Part (0 à 1) du créneau [start_minute, start_minute + duration[ qui tombe en heures creuses
+
+    Une plage HC peut commencer ou finir en cours de créneau (23h32-5h32 sur une courbe à 30 min) :
+    le créneau 23h30-0h00 compte alors pour 28/30 en HC et 2/30 en HP.
+    """
+    if duration <= 0:
+        return 1.0 if is_offpeak(day, start_minute // 60, start_minute % 60, ranges, weekend_offpeak) else 0.0
+    if weekend_offpeak and day.weekday() >= 5:
+        return 1.0
+    end_minute = start_minute + duration
+    covered = 0
+    for start, end in ranges_for_day(ranges, day):
+        segments = [(start, 24 * 60), (0, end)] if start > end else [(start, end)]
+        for seg_start, seg_end in segments:
+            # le créneau peut déborder après minuit (23h30 + 60 min) : on compare aussi à la plage du lendemain
+            for shift in (0, 24 * 60):
+                covered += max(0, min(end_minute, seg_end + shift) - max(start_minute, seg_start + shift))
+    return min(1.0, covered / duration)
+
+
+def declared_interval_minutes(raw_data: dict[str, Any] | None) -> int | None:
+    """Pas du relevé en minutes tel qu'il est déclaré, None s'il ne l'est pas (ou illisible)
+
+    Pas lu dans raw_data["p"] (format Data Connect 2026), sinon raw_data["interval_length"] (v5).
+    """
+    if raw_data:
+        match = _INTERVAL_RE.fullmatch(str(raw_data.get("p") or raw_data.get("interval_length") or ""))
+        if match and int(match.group(1)) > 0:
+            return int(match.group(1)) * (60 if match.group(2) == "H" else 1)
+    return None
+
+
+def interval_minutes(raw_data: dict[str, Any] | None) -> int:
+    """Pas du relevé en minutes (PT30M par défaut), cf. declared_interval_minutes"""
+    return declared_interval_minutes(raw_data) or _DEFAULT_INTERVAL_MINUTES
+
+
+def infer_interval_minutes(interval_starts: Iterable[str | None]) -> int:
+    """Pas d'une courbe détaillée déduit de ses horaires ("00:00", "00:30"…) : plus petit écart positif
+
+    Sert quand le pas du relevé (raw_data) n'est pas lu ; 30 minutes par défaut.
+    """
+    minutes = set()
+    for start in interval_starts:
+        try:
+            h, m = (start or "").split(":")[:2]
+            minutes.add(int(h) * 60 + int(m))
+        except ValueError:
+            continue
+    ordered = sorted(minutes)
+    gaps = [b - a for a, b in zip(ordered, ordered[1:]) if b > a]
+    return min(gaps) if gaps else _DEFAULT_INTERVAL_MINUTES
+
+
+def slot_wh(value_w: int | float, slot_minutes: int) -> float:
+    """Énergie (Wh) d'un créneau de courbe de charge : puissance moyenne (W) × durée du créneau"""
+    return value_w * (slot_minutes if slot_minutes > 0 else _DEFAULT_INTERVAL_MINUTES) / 60
+
+
+def interval_wh(value_w: int | float, raw_data: dict[str, Any] | None) -> float:
+    """Convertit une puissance moyenne (W) en énergie (Wh) selon le pas du relevé (PT30M par défaut)"""
+    return value_w * interval_minutes(raw_data) / 60
+
+
+def is_offpeak_slot(
+    day: date,
+    interval_start: str | None,
+    ranges: list[tuple[int, int]],
+    weekend_offpeak: bool = False,
+) -> bool | None:
+    """is_offpeak pour un créneau détaillé "HH:MM" ; None si l'heure est absente ou illisible"""
+    if not interval_start:
+        return None
+    parts = interval_start.split(":")
+    try:
+        hour, minute = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
+    except ValueError:
+        return None
+    return is_offpeak(day, hour, minute, ranges, weekend_offpeak)
+
+
+def offpeak_slot_fraction(
+    day: date,
+    interval_start: str | None,
+    ranges: list[tuple[int, int]],
+    weekend_offpeak: bool = False,
+    minutes: int = _DEFAULT_INTERVAL_MINUTES,
+) -> float | None:
+    """offpeak_fraction pour un créneau détaillé "HH:MM" ; None si l'heure est absente ou illisible"""
+    if not interval_start:
+        return None
+    parts = interval_start.split(":")
+    try:
+        hour, minute = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
+    except ValueError:
+        return None
+    return offpeak_fraction(day, hour * 60 + minute, minutes, ranges, weekend_offpeak)
+
+
+def _record_hc_fraction(record: DetailedRecord, ranges: list[tuple[int, int]], weekend_offpeak: bool) -> float | None:
+    """Part HC d'un relevé détaillé (0 à 1), None s'il n'est pas ventilable"""
+    return offpeak_slot_fraction(
+        record.date, record.interval_start, ranges, weekend_offpeak, interval_minutes(record.raw_data)
+    )
+
+
+def split_hp_hc_wh(
+    records: Iterable[DetailedRecord],
+    ranges: list[tuple[int, int]],
+    weekend_offpeak: bool = False,
+) -> dict[str, float]:
+    """Ventile des relevés détaillés en {"hp": Wh, "hc": Wh} (relevés sans interval_start ignorés)"""
+    totals = {"hp": 0.0, "hc": 0.0}
+    for record in records:
+        fraction = _record_hc_fraction(record, ranges, weekend_offpeak)
+        if fraction is not None and record.value:
+            value = interval_wh(record.value, record.raw_data)
+            totals["hc"] += value * fraction
+            totals["hp"] += value * (1 - fraction)
+    return totals
+
+
+def hp_hc_window_start(today: date) -> date:
+    """Premier jour de données nécessaire à summarize_hp_hc_kwh
+
+    Le 1er janvier ne suffit pas : début janvier, la semaine (depuis lundi) et hier sont en décembre.
+    """
+    return min(today.replace(month=1, day=1), today - timedelta(days=today.weekday()), today - timedelta(days=1))
+
+
+def summarize_hp_hc_kwh(
+    records: Iterable[DetailedRecord],
+    today: date,
+    ranges: list[tuple[int, int]],
+    weekend_offpeak: bool = False,
+) -> dict[str, float]:
+    """Totaux HP/HC en kWh (arrondis à 2 décimales) pour hier, la semaine, le mois et l'année en cours
+
+    Clés : {yesterday,this_week,this_month,this_year}_{hp,hc}_kwh
+    """
+    yesterday = today - timedelta(days=1)
+    starts = {
+        "this_week": today - timedelta(days=today.weekday()),
+        "this_month": today.replace(day=1),
+        "this_year": today.replace(month=1, day=1),
+    }
+    wh = {f"{p}_{t}": 0.0 for p in ("yesterday", *starts) for t in ("hp", "hc")}
+
+    for record in records:
+        fraction = _record_hc_fraction(record, ranges, weekend_offpeak)
+        if fraction is None or not record.value or record.date > today:
+            continue
+        value = interval_wh(record.value, record.raw_data)
+        parts = {"hc": value * fraction, "hp": value * (1 - fraction)}
+        for period, part in parts.items():
+            if record.date == yesterday:
+                wh[f"yesterday_{period}"] += part
+            for name, start in starts.items():
+                if record.date >= start:
+                    wh[f"{name}_{period}"] += part
+
+    return {f"{key}_kwh": round(value / 1000, 2) for key, value in wh.items()}

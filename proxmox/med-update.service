@@ -1,5 +1,5 @@
 [Unit]
-Description=Mise à jour de MyElectricalData (test local Proxmox)
+Description=Mise à jour de MyElectricalData (application autonome)
 After=network-online.target docker.service
 Wants=network-online.target
 

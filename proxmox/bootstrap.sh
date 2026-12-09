@@ -8,7 +8,7 @@ log() { echo "[bootstrap] $*"; }
 
 log "Installation des paquets..."
 apt-get update -y
-apt-get install -y --no-install-recommends docker.io git curl jq ca-certificates
+apt-get install -y --no-install-recommends docker.io git curl jq ca-certificates python3
 systemctl enable --now docker
 
 log "Clone du dépôt..."

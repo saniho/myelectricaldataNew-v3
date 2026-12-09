@@ -1,0 +1,243 @@
+import { useState } from 'react'
+import { PieChart, Pie, Cell, Tooltip } from 'recharts'
+import { Download, Info, Moon, Sun, Calendar } from 'lucide-react'
+import { toast } from '@/stores/notificationStore'
+import { ModernButton } from './ModernButton'
+import { isSinglePriceOption } from '@/utils/offpeakHours'
+
+interface HcHpData {
+  year: string
+  startDate: Date
+  endDate: Date
+  hcKwh: number
+  hpKwh: number
+  totalKwh: number
+}
+
+interface HcHpDistributionProps {
+  hcHpByYear: HcHpData[]
+  selectedPDLDetails: any
+}
+
+// Graph colors for tabs - blue shades matching HC theme
+const graphColors = ['#60A5FA', '#3B82F6', '#93C5FD', '#2563EB']
+
+// Convert hex to rgba for tab backgrounds
+const hexToRgba = (hex: string, alpha: number) => {
+  const r = parseInt(hex.slice(1, 3), 16)
+  const g = parseInt(hex.slice(3, 5), 16)
+  const b = parseInt(hex.slice(5, 7), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+export function HcHpDistribution({ hcHpByYear, selectedPDLDetails }: HcHpDistributionProps) {
+  const [selectedHcHpPeriod, setSelectedHcHpPeriod] = useState(0)
+
+  // Don't show HC/HP distribution if:
+  // - No data available
+  // - No offpeak hours configured
+  // - Single-price offer (BASE, BASE_WEEKEND): no HC/HP distinction
+  const pricingOption = selectedPDLDetails?.pricing_option
+  const isBasePricing = isSinglePriceOption(pricingOption)
+
+  if (hcHpByYear.length === 0 || !selectedPDLDetails?.offpeak_hours || isBasePricing) {
+    return null
+  }
+
+  const handleExportAll = () => {
+    const jsonData = JSON.stringify(hcHpByYear, null, 2)
+    navigator.clipboard.writeText(jsonData)
+    toast.success('Données HC/HP copiées dans le presse-papier')
+  }
+
+  const handleExportPeriod = (yearData: HcHpData) => {
+    const jsonData = JSON.stringify(yearData, null, 2)
+    navigator.clipboard.writeText(jsonData)
+    toast.success('Données HC/HP copiées')
+  }
+
+  return (
+    <div className="mt-6">
+      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        Répartition HC/HP par année
+      </h3>
+
+      {/* Tabs and export button - responsive layout */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        {/* Tabs on the left */}
+        <div className="flex gap-2 flex-1 overflow-x-auto overflow-y-hidden py-3 px-2 no-scrollbar">
+          {hcHpByYear.map((yearData, index) => {
+            const color = graphColors[index % graphColors.length]
+            const isActive = selectedHcHpPeriod === index
+            const showDetail = hcHpByYear.length < 3
+
+            return (
+              <button
+                key={yearData.year}
+                onClick={() => setSelectedHcHpPeriod(index)}
+                className={`flex-1 min-w-[${showDetail ? '140' : '80'}px] px-4 py-2 rounded-lg border-2 transition-all duration-200 ${
+                  isActive
+                    ? 'shadow-md'
+                    : 'text-gray-400 hover:text-gray-200 border-gray-700 hover:border-gray-600'
+                }`}
+                style={isActive ? {
+                  backgroundColor: hexToRgba(color, 0.125),
+                  borderColor: color,
+                  color: color,
+                } : undefined}
+              >
+                {showDetail ? (
+                  <>
+                    <span className="text-base font-semibold">
+                      12 mois ({yearData.startDate.getFullYear()}-{yearData.endDate.getFullYear()})
+                    </span>
+                    <span className={`flex items-center justify-center gap-1 text-xs mt-0.5 ${
+                      isActive ? 'opacity-70' : 'text-gray-500'
+                    }`}>
+                      <Calendar size={10} />
+                      {yearData.startDate.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })} → {yearData.endDate.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-base font-semibold">
+                    {yearData.endDate.getFullYear()}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Export button on the right */}
+        <ModernButton
+          variant="primary"
+          size="sm"
+          icon={Download}
+          iconPosition="left"
+          onClick={handleExportAll}
+          className="min-w-[130px]"
+        >
+          Export JSON
+        </ModernButton>
+      </div>
+
+      {/* Selected Period Chart */}
+      {hcHpByYear[selectedHcHpPeriod] && (() => {
+        const yearData = hcHpByYear[selectedHcHpPeriod]
+        const hcPercentage = yearData.totalKwh > 0 ? (yearData.hcKwh / yearData.totalKwh) * 100 : 0
+        const hpPercentage = yearData.totalKwh > 0 ? (yearData.hpKwh / yearData.totalKwh) * 100 : 0
+
+        const pieData = [
+          { name: 'Heures Creuses (HC)', value: yearData.hcKwh, color: 'rgba(96, 165, 250, 0.6)' },  // blue-400 with transparency
+          { name: 'Heures Pleines (HP)', value: yearData.hpKwh, color: 'rgba(251, 146, 60, 0.6)' },  // orange-400 with transparency
+        ]
+
+        return (
+          <div className="rounded-xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="flex gap-1">
+                  <Moon className="text-blue-600 dark:text-blue-400" size={18} />
+                  <Sun className="text-orange-600 dark:text-orange-400" size={18} />
+                </div>
+                <h4 className="text-base font-semibold text-gray-900 dark:text-white">
+                  {yearData.year}
+                </h4>
+              </div>
+              <button
+                onClick={() => handleExportPeriod(yearData)}
+                className="flex items-center justify-center w-9 h-9 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
+                title="Export période"
+              >
+                <Download size={16} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Pie Chart - Fixed size to avoid ResponsiveContainer rendering delay */}
+              <div className="flex items-center justify-center">
+                <PieChart width={280} height={280}>
+                  <Pie
+                    data={pieData}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    label={({ name, percent }: { name?: string; percent?: number }) =>
+                      `${name?.split(' ')[0] || ''} ${((percent || 0) * 100).toFixed(1)}%`
+                    }
+                    outerRadius={100}
+                    fill="#8884d8"
+                    dataKey="value"
+                    isAnimationActive={false}
+                  >
+                    {pieData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                      border: '1px solid #ccc',
+                      borderRadius: '8px',
+                    }}
+                    formatter={(value: number) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWh`}
+                  />
+                </PieChart>
+              </div>
+
+              {/* Statistics */}
+              <div className="flex flex-col justify-center gap-4">
+                {/* Heures Creuses */}
+                <div className="bg-blue-50/50 dark:bg-blue-900/20 rounded-lg p-3 border border-blue-200 dark:border-blue-800">
+                  <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center gap-1.5">
+                      <Moon size={14} className="text-blue-600 dark:text-blue-400" />
+                      <p className="text-sm text-blue-700 dark:text-blue-300">Heures Creuses (HC)</p>
+                    </div>
+                    <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                      {hcPercentage.toFixed(1)}%
+                    </span>
+                  </div>
+                  <p className="text-xl font-bold text-blue-700 dark:text-blue-300">
+                    {yearData.hcKwh.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWh
+                  </p>
+                </div>
+
+                {/* Heures Pleines */}
+                <div className="bg-orange-50/50 dark:bg-orange-900/20 rounded-lg p-3 border border-orange-200 dark:border-orange-800">
+                  <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center gap-1.5">
+                      <Sun size={14} className="text-orange-600 dark:text-orange-400" />
+                      <p className="text-sm text-orange-700 dark:text-orange-300">Heures Pleines (HP)</p>
+                    </div>
+                    <span className="text-sm font-medium text-orange-600 dark:text-orange-400">
+                      {hpPercentage.toFixed(1)}%
+                    </span>
+                  </div>
+                  <p className="text-xl font-bold text-orange-700 dark:text-orange-300">
+                    {yearData.hpKwh.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWh
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Info message */}
+            <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+              <div className="flex items-start gap-2">
+                <Info className="text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" size={16} />
+                <p className="text-xs text-blue-800 dark:text-blue-300">
+                  Le total HC/HP peut différer légèrement de la "Consommation par années".
+                  Cette différence est due à une simulation basée sur les plages horaires HC/HP,
+                  car Enedis ne fournit pas ces données détaillées.
+                  Enedis transmet les données par paliers de 30 minutes : quand le changement d'heure creuse/pleine
+                  intervient au milieu d'un intervalle, celui-ci est réparti au prorata des minutes passées en heures creuses.
+                  C'est la <strong>Consommation par années</strong> qui est la plus précise et qui sera facturée par votre fournisseur.
+                </p>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
+    </div>
+  )
+}

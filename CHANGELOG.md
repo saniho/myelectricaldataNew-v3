@@ -1,0 +1,1436 @@
+# Changelog
+
+## [2.28.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.27.0...2.28.0) (2026-12-08)
+
+### Features
+
+* **web:** MED-33 / ConsumptionEuro factures Zen Flex au vrai calendrier, grille HC EDF et compteur de jours inconnus ([d8a4897](https://github.com/MyElectricalData/myelectricaldata_new/commit/d8a48978580b5595e2a82bd7ecd6950c32950996))
+* **web:** MED-33 / helper Zen Flex (saisons, prix du jour, grille HC EDF, jour de Paris) et client zen-flex ([b1a7f0f](https://github.com/MyElectricalData/myelectricaldata_new/commit/b1a7f0fff631970518347c1cc32f0129336f38ea))
+* **web:** MED-33 / page calendrier /zen-flex (Éco, Sobriété, Bonus, aujourd hui et demain, compteurs de saison) ([636b7a2](https://github.com/MyElectricalData/myelectricaldata_new/commit/636b7a293f539b5c3b96e2f1d2829d18542e0bf4))
+* **web:** MED-33 / Simulateur : Zen Flex détecté avant SEASONAL, vrai calendrier EDF, grille HC 13h-18h et 20h-8h ([30aba55](https://github.com/MyElectricalData/myelectricaldata_new/commit/30aba559681047c8a49a0802fc368392a59dbff4))
+* **web:** MED-33 / synchro Zen Flex du mode client sur la page calendrier ([c147e64](https://github.com/MyElectricalData/myelectricaldata_new/commit/c147e64fdd165a1dde737ea24e46117afe233aef))
+
+### Bug Fixes
+
+* **api:** MED-33 / scraper EDF Option Flex en SEASONAL, Éco en *_summer et Sobriété en *_winter ([956ecc0](https://github.com/MyElectricalData/myelectricaldata_new/commit/956ecc0e5a63bd2ea04fcc75cfb303df882b1e99))
+* **web:** MED-33 / formulaire et admin Zen Flex : Éco en *_summer, Sobriété en *_winter, HC 13h-18h et 20h-8h ([14d894d](https://github.com/MyElectricalData/myelectricaldata_new/commit/14d894d4164dc612d2f316c1df90aff488072463))
+* **web:** MED-33 / revue Zen Flex : calendrier entier, heure de Paris, libelles Admin ([c7dc068](https://github.com/MyElectricalData/myelectricaldata_new/commit/c7dc06890972bc31c31e93ba257ce93da6b495ff))
+* **web:** MED-33 / verify : PDF du Simulateur et filtre de reference Zen Flex ([5d7e187](https://github.com/MyElectricalData/myelectricaldata_new/commit/5d7e1874e78e5eba77cfe34cd450dfa3a969b596))
+
+## [2.27.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.26.2...2.27.0) (2026-12-07)
+
+### Features
+
+* **api:** MED-171 / délai aléatoire au démarrage et liste des PDL relue au plus une fois par heure ([bd1f96c](https://github.com/MyElectricalData/myelectricaldata_new/commit/bd1f96c96fc783a4d49a5d0e721eb0238aaf85c8))
+
+### Bug Fixes
+
+* **api:** MED-171 / liste des PDL vide jamais mémorisée, doc du planificateur précisée ([0dc8f77](https://github.com/MyElectricalData/myelectricaldata_new/commit/0dc8f773ba39cdf960595551eb844166a4b3801f))
+
+## [2.26.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.26.1...2.26.2) (2026-12-07)
+
+### Bug Fixes
+
+* **api:** MED-163 / la spec filtree voit les routeurs inclus sous FastAPI 0.165 ([eaa47bd](https://github.com/MyElectricalData/myelectricaldata_new/commit/eaa47bd96f07cdd6084bfaadba47f1efb205dc93))
+
+## [2.26.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.26.0...2.26.1) (2026-12-07)
+
+### Bug Fixes
+
+* **api:** MED-155 / message 404 du test VictoriaMetrics, URL au mauvais chemin ([d8d713c](https://github.com/MyElectricalData/myelectricaldata_new/commit/d8d713cfc4496ffd0a2206cf96ee30eb08488c4b))
+* **api:** MED-155 / test_connection VictoriaMetrics par écriture vide au lieu de /health ([aeb4f6a](https://github.com/MyElectricalData/myelectricaldata_new/commit/aeb4f6a6ec020e45cc24226e708dd20a77dc1b93))
+
+## [2.26.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.25.0...2.26.0) (2026-12-07)
+
+### Features
+
+* **codex:** MED-164 / job [#3](https://github.com/MyElectricalData/myelectricaldata_new/issues/3) : Contexte : dépôt myelectricaldata_new (passerelle FastAPI, apps/api). Tâ ([0c7b98b](https://github.com/MyElectricalData/myelectricaldata_new/commit/0c7b98b638c53b3d91658f3f153b1d8e3da44a5c))
+
+### Bug Fixes
+
+* **api:** MED-164 / pool Valkey bloquant et borné, échecs Valkey journalisés ([3427fc4](https://github.com/MyElectricalData/myelectricaldata_new/commit/3427fc49d091e72e9f9014eb7049ad92730e435e))
+* **api:** MED-164 / revue : get() avale toute exception du client, response_cache partage le limiteur de logs Valkey ([7e03ee0](https://github.com/MyElectricalData/myelectricaldata_new/commit/7e03ee0638db92c70788971f14ecc37df5f1e89e))
+
+### Performance
+
+* **api:** MED-164 / cache partagé de tempo/days et zen-flex/days (gzip en Valkey, un calcul par clé) ([8917680](https://github.com/MyElectricalData/myelectricaldata_new/commit/891768001c14b9c17ef4377d5d74de33d7e84569))
+* **api:** MED-164 / gigue des crons client qui appellent la passerelle ([3f2dd34](https://github.com/MyElectricalData/myelectricaldata_new/commit/3f2dd34f6ca698249a0fff9e6a5bf54c4c8836ef))
+* **api:** MED-164 / SQLAlchemy ne fabrique plus de LogRecord par requete sans DEBUG_SQL ([1393212](https://github.com/MyElectricalData/myelectricaldata_new/commit/13932128de8f36369d5eaeeb45137f628dae44b0))
+
+## [2.25.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.24.1...2.25.0) (2026-12-07)
+
+### Features
+
+* **codex:** MED-156 / job [#1](https://github.com/MyElectricalData/myelectricaldata_new/issues/1) : Contexte : dépôt myelectricaldata_new (backend FastAPI + SQLAlchemy asyn ([9508186](https://github.com/MyElectricalData/myelectricaldata_new/commit/95081865aea10b59c74344377e9b5d45fdec00c9))
+
+### Bug Fixes
+
+* **api:** MED-156 / auth par client_secret indexée, sans balayage des utilisateurs ([82d16bd](https://github.com/MyElectricalData/myelectricaldata_new/commit/82d16bdb07d05e7966e610d65dce3069f8be7389))
+
+## [2.24.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.24.0...2.24.1) (2026-12-05)
+
+### Bug Fixes
+
+* **api:** MED-143 / l'import complet HA épargne les séries de conso d'un PDL production seule ([#234](https://github.com/MyElectricalData/myelectricaldata_new/issues/234)) ([0a117f5](https://github.com/MyElectricalData/myelectricaldata_new/commit/0a117f5bc4e231466f4ab49b2759df4923c409ba))
+* **api:** MED-143 / PDL production seule, ni synchro ni export de consommation ([#234](https://github.com/MyElectricalData/myelectricaldata_new/issues/234)) ([7285622](https://github.com/MyElectricalData/myelectricaldata_new/commit/7285622d5afa01f08a7005192ab38a891f191041))
+
+### Refactoring
+
+* **api:** MED-143 / l'effacement de l'import complet HA réutilise le motif _statistic_belongs_to ([#234](https://github.com/MyElectricalData/myelectricaldata_new/issues/234)) ([345dd52](https://github.com/MyElectricalData/myelectricaldata_new/commit/345dd5240c6d00c2c79d3708b61a2a6c3a662b8e))
+
+## [2.24.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.23.0...2.24.0) (2026-12-05)
+
+### Features
+
+* **codex:** MED-153 / job [#2](https://github.com/MyElectricalData/myelectricaldata_new/issues/2) : Tu ecris UNIQUEMENT des tests (aucune modification de code applicatif so ([60c383f](https://github.com/MyElectricalData/myelectricaldata_new/commit/60c383f3c14652710c6f44fc099f9730ea1266d4))
+
+### Bug Fixes
+
+* **api:** MED-153 / passages de synchro rattrapés, trigger sous verrou, bilan exposé ([d858e25](https://github.com/MyElectricalData/myelectricaldata_new/commit/d858e2531b381e7bca853454c168950e08cdc651))
+* **api:** MED-153 / repli sur les PDL locaux, arrêt des chunks au 1er 5xx, échéance planifiée ([6eb9008](https://github.com/MyElectricalData/myelectricaldata_new/commit/6eb9008446a9d2d2f5363dbe127af20cfc2b53b9))
+* **api:** MED-153 / revue : statut relu après rollback, 5xx JSON gardé, erreur de passerelle au bilan ([55e3ca4](https://github.com/MyElectricalData/myelectricaldata_new/commit/55e3ca4705c9670e58b99e46fb9067c08b5d5c1c))
+* **api:** MED-153 / statut HTTP réel sur un 5xx à corps vide, 200 illisible et timeout typés ([4cf64a8](https://github.com/MyElectricalData/myelectricaldata_new/commit/4cf64a81918b02fdb87f6f973cb18269be442fd7)), closes [#235](https://github.com/MyElectricalData/myelectricaldata_new/issues/235)
+
+## [2.23.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.22.2...2.23.0) (2026-12-05)
+
+### Features
+
+* **codex:** MED-144 / job [#1](https://github.com/MyElectricalData/myelectricaldata_new/issues/1) : Contexte : dépôt myelectricaldata_new, front React/Vite/vitest dans apps ([55d94d0](https://github.com/MyElectricalData/myelectricaldata_new/commit/55d94d08d2853240012407bf28b72d78339de648))
+
+### Bug Fixes
+
+* **web:** MED-144 / la page MQTT liste les topics réellement publiés ([#224](https://github.com/MyElectricalData/myelectricaldata_new/issues/224)) ([316ee9e](https://github.com/MyElectricalData/myelectricaldata_new/commit/316ee9effc3bef5416e5590e8858e6305e3b6c77))
+
+## [2.22.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.22.1...2.22.2) (2026-12-05)
+
+### Bug Fixes
+
+* **api:** MED-138 / cumuls de la carte Linky avec le même repli courbe, jour complet et créneaux dédoublonnés ([#238](https://github.com/MyElectricalData/myelectricaldata_new/issues/238)) ([4a8f667](https://github.com/MyElectricalData/myelectricaldata_new/commit/4a8f6678b325a1e7c0a284d203a800160272e6af))
+* **api:** MED-138 / get_daily_totals_range se replie sur la courbe pour un jour sans relevé quotidien ([#238](https://github.com/MyElectricalData/myelectricaldata_new/issues/238)) ([8cca04c](https://github.com/MyElectricalData/myelectricaldata_new/commit/8cca04cc51e9cbfdaafbb182d4941829d3a95e18))
+* **api:** MED-138 / repli courbe : jour complet exact, pas déduit, tri déterministe ([d275ddd](https://github.com/MyElectricalData/myelectricaldata_new/commit/d275ddd47c0b4a6acbcefe97ae9eb3ab1873d57e))
+
+## [2.22.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.22.0...2.22.1) (2026-12-04)
+
+### Bug Fixes
+
+* **web:** MED-142 / l'aperçu de la période d'analyse dit « (hier) » et annonce la fin complète ([#240](https://github.com/MyElectricalData/myelectricaldata_new/issues/240)) ([176746a](https://github.com/MyElectricalData/myelectricaldata_new/commit/176746a2fff6a16e336d332e9de471d936b0f6f4))
+
+## [2.22.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.21.0...2.22.0) (2026-12-04)
+
+### Features
+
+* **api:** MED-164 / script de latence par route et par minute (logs ingress) ([d20bf79](https://github.com/MyElectricalData/myelectricaldata_new/commit/d20bf79f78823d8fda91adef087b51e1919a4b41))
+* **codex:** MED-164 / job [#1](https://github.com/MyElectricalData/myelectricaldata_new/issues/1) : Contexte : dépôt FastAPI MyElectricalData (apps/api, Python, pytest-asyn ([6cfdbcf](https://github.com/MyElectricalData/myelectricaldata_new/commit/6cfdbcf3d0b20548f7ba68fb1fc349f73c8807b5))
+* **codex:** MED-164 / job [#2](https://github.com/MyElectricalData/myelectricaldata_new/issues/2) : Contexte : dépôt MyElectricalData (apps/api, Python 3.12+, pytest). Tâch ([d11b0fa](https://github.com/MyElectricalData/myelectricaldata_new/commit/d11b0fabeef0b8014dd260855cf7ea0b5b2d6e73))
+
+### Bug Fixes
+
+* **api:** MED-164 / revue : session propre au calcul, cle sans collision ALL, epoque anti-refresh, CSP retiree ([3bc8e01](https://github.com/MyElectricalData/myelectricaldata_new/commit/3bc8e01c02234a22fc07e5d730ddb4095432281d))
+* **web:** MED-164 / nginx n'ajoute pas de Cache-Control a /api, doc du cache et de la mesure ([6791af7](https://github.com/MyElectricalData/myelectricaldata_new/commit/6791af733e5e77c1e56dddfacccb8f7288c413f9))
+
+### Performance
+
+* **api:** MED-164 / generation-forecast en cache Valkey avec calcul unique ([98890d7](https://github.com/MyElectricalData/myelectricaldata_new/commit/98890d7abb1a1a717129c4a2ec46634017cb5320))
+* **web:** MED-164 / assets haches en cache un an, gzip precompile, en-tetes de securite retablis ([d963fd1](https://github.com/MyElectricalData/myelectricaldata_new/commit/d963fd19ab2cd2c1dd896b4ea64706d2f5ede748))
+
+## [2.21.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.20.1...2.21.0) (2026-12-04)
+
+### Features
+
+* **api:** MED-163 / /openapi.json filtre la spec selon l appelant ([91caa81](https://github.com/MyElectricalData/myelectricaldata_new/commit/91caa8115a2cd1da97cd06bc273db9027f307e72))
+* **api:** MED-163 / gardes introspectables et decision can_access partagee ([40a85de](https://github.com/MyElectricalData/myelectricaldata_new/commit/40a85dec8f07627646c11c64da6ef5970dbaec27))
+* **codex:** MED-163 / job [#1](https://github.com/MyElectricalData/myelectricaldata_new/issues/1) : CONTEXTE ([690bfbe](https://github.com/MyElectricalData/myelectricaldata_new/commit/690bfbe151f201bb410eecf7875562d935fa6079))
+
+## [2.20.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.20.0...2.20.1) (2026-12-04)
+
+### Bug Fixes
+
+* **api:** MED-140 / export HA, current_month_last_year et current_week_evolution sur des périodes de même longueur ([#244](https://github.com/MyElectricalData/myelectricaldata_new/issues/244)) ([77cb6dc](https://github.com/MyElectricalData/myelectricaldata_new/commit/77cb6dcb25d282ac0b8691cb3f129e4ce391e61d))
+
+## [2.20.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.19.0...2.20.0) (2026-12-04)
+
+### Features
+
+* **web:** MED-161 / entrée Aide unique et thème dans Mon compte et Préférences ([e6c744f](https://github.com/MyElectricalData/myelectricaldata_new/commit/e6c744f5b827dbf1414bbcfda387e68fae5fc201))
+
+### Bug Fixes
+
+* **api:** MED-160 / épingle opentelemetry-api<1.46 (fastapi 0.165.1 renvoie 500 avec 1.46.0) ([80eb34e](https://github.com/MyElectricalData/myelectricaldata_new/commit/80eb34e30de86b5cfbc4d45119b09d6a74be56fc))
+
+## [2.19.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.18.3...2.19.0) (2026-12-04)
+
+### Features
+
+* **codex:** MED-160 / job [#1](https://github.com/MyElectricalData/myelectricaldata_new/issues/1) : CONTEXTE. Dépôt FastAPI/SQLAlchemy (apps/api, Python 3.11, pytest-asynci ([d47321e](https://github.com/MyElectricalData/myelectricaldata_new/commit/d47321ed5aac69555720f2984402d8ad8c8fb987))
+
+### Bug Fixes
+
+* **api:** MED-160 / grille du même jour reconnue, lot aligné sur l'unitaire ([523f7b3](https://github.com/MyElectricalData/myelectricaldata_new/commit/523f7b32778efc472e82283beb291e1c4a784eb9))
+* **api:** MED-160 / grille historique comparee aussi par sa fin ([f8cd322](https://github.com/MyElectricalData/myelectricaldata_new/commit/f8cd32219d1cdd84b6f2230f187ab8c84d21c840))
+* **api:** MED-160 / grilles en jour de Paris : prédécesseur et date seule ([efac3a0](https://github.com/MyElectricalData/myelectricaldata_new/commit/efac3a0c5abd77f1c7133193d17a42621f3f40fd))
+* **api:** MED-160 / PUT d'une offre : price_updated_at seulement si un prix change ([8a013b8](https://github.com/MyElectricalData/myelectricaldata_new/commit/8a013b805c34f2038328daf8018ed33c75414be5))
+* **api:** MED-160 / renommage, prix lus avant écriture, URL de grille http(s) ([e624c2c](https://github.com/MyElectricalData/myelectricaldata_new/commit/e624c2c598909ecda5d8c67f98222b8738f124ee))
+
+## [2.18.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.18.2...2.18.3) (2026-12-04)
+
+### Bug Fixes
+
+* **web:** MED-157 / icone Administration reduite vers une page permise ([e2138eb](https://github.com/MyElectricalData/myelectricaldata_new/commit/e2138ebfa7b59e72316f8461d964c464c415335a))
+* **web:** MED-157 / sous-menu Consommation au clic, menu reduit sans flyout ([83cc7fc](https://github.com/MyElectricalData/myelectricaldata_new/commit/83cc7fc4d1a6174c86dbf99cc699af6b4cad6d0b))
+
+## [2.18.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.18.1...2.18.2) (2026-12-03)
+
+### Bug Fixes
+
+* **web:** MED-137 / historique partiel ou refusé par Enedis signalé, plus de faux « mis en cache avec succès » ([#235](https://github.com/MyElectricalData/myelectricaldata_new/issues/235)) ([680f161](https://github.com/MyElectricalData/myelectricaldata_new/commit/680f1618094341ba093d04a10cbfc4056fef728d))
+* **web:** MED-137 / la requête de la page ne défait pas la série fusionnée, pas des anciens points figé ([461121f](https://github.com/MyElectricalData/myelectricaldata_new/commit/461121fd9871bd7cb219598b32c4761251ebc080))
+* **web:** MED-137 / rien n'est annoncé en cache quand toutes les séries sont refusées ([3fa665b](https://github.com/MyElectricalData/myelectricaldata_new/commit/3fa665baab445b87d1a9a95d492567351fccb6ca))
+
+## [2.18.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.18.0...2.18.1) (2026-12-03)
+
+### Bug Fixes
+
+* **export-ha:** MED-139 / grille Tempo du jour lue à midi de Paris ([7309f2f](https://github.com/MyElectricalData/myelectricaldata_new/commit/7309f2f83407483f9e034085fd8241cf5621bf26))
+* **export-ha:** MED-139 / prix Tempo de l'offre EDF en vigueur du catalogue ([#236](https://github.com/MyElectricalData/myelectricaldata_new/issues/236)) ([9bc1875](https://github.com/MyElectricalData/myelectricaldata_new/commit/9bc1875f3d7418874732013b7b6f417a0455314c))
+* **export-ha:** MED-139 / revue : grille Tempo du jour calculé et offre choisie incomplète ([62dac68](https://github.com/MyElectricalData/myelectricaldata_new/commit/62dac68a01d8295003e53a7db54bc038c54f73df))
+
+## [2.18.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.17.1...2.18.0) (2026-12-03)
+
+### Features
+
+* **web:** MED-136 / heures creuses sur la courbe détaillée ([#216](https://github.com/MyElectricalData/myelectricaldata_new/issues/216)) ([1b073c2](https://github.com/MyElectricalData/myelectricaldata_new/commit/1b073c21d6b5b1c581e036eecf483c9e1baa3bfc))
+
+### Bug Fixes
+
+* **web:** MED-136 / graphe HC/HP par mois sur la fenêtre glissante ([#216](https://github.com/MyElectricalData/myelectricaldata_new/issues/216)) ([ad99fef](https://github.com/MyElectricalData/myelectricaldata_new/commit/ad99fef321bdbb9321514726e8d2c75c313504fc))
+* **web:** MED-136 / revue : zone HC jusqu'à la fin du créneau, mois réel par série ([#216](https://github.com/MyElectricalData/myelectricaldata_new/issues/216)) ([4f64487](https://github.com/MyElectricalData/myelectricaldata_new/commit/4f64487407db91114b8aee41941ee580e91c5f1e))
+
+## [2.17.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.17.0...2.17.1) (2026-12-02)
+
+### Bug Fixes
+
+* **api:** coûts Tempo jour par jour dans le capteur linky-card de l'export Home Assistant ([b9e54aa](https://github.com/MyElectricalData/myelectricaldata_new/commit/b9e54aae4b2fd0b2445abd89e4928a69a20001ee))
+* **web:** coût moyen mensuel calculé sur les jours couverts ([aa49b54](https://github.com/MyElectricalData/myelectricaldata_new/commit/aa49b54d7fb0c992614269af75bd1a91bbf5b474))
+* **web:** MED-127 / libellé des jours couverts du coût moyen mensuel ([c436fd4](https://github.com/MyElectricalData/myelectricaldata_new/commit/c436fd411fa781a3929609f0da27a77d9ce0a5b3))
+* **web:** MED-127 / périodes de coût en jours calendaires entiers ([682f0c6](https://github.com/MyElectricalData/myelectricaldata_new/commit/682f0c60beca1dda77fed0d31fa4e1e4346f612e))
+
+## [2.17.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.16.1...2.17.0) (2026-12-02)
+
+### Features
+
+* **api:** MED-131 / plafond horaire Enedis commun, arret au premier refus et heure de reprise ([784e59c](https://github.com/MyElectricalData/myelectricaldata_new/commit/784e59c0bf15f43074a61b9c9296b4b6453e23db))
+* **helm:** MED-131 / reglages du debit vers Enedis dans le chart serveur ([6dd57c9](https://github.com/MyElectricalData/myelectricaldata_new/commit/6dd57c9c746bea5dce56e68d3de4abe06c9b1dd4))
+
+### Bug Fixes
+
+* **api:** MED-131 / client neuf face a une passerelle d avant MED-131 : reprise a l heure pleine ([4f3e9ce](https://github.com/MyElectricalData/myelectricaldata_new/commit/4f3e9ce86f9e02c279a979143c22f885cee16e82))
+* **api:** MED-131 / compteur atomique, refus sans cache et comptage_auto ([ad926c8](https://github.com/MyElectricalData/myelectricaldata_new/commit/ad926c80412bef055ab935994fcae54804b639c0))
+* **api:** MED-131 / revue croisee : rafale en attente, panne Valkey, plages scindees, budget courbes ([ab409c4](https://github.com/MyElectricalData/myelectricaldata_new/commit/ab409c4581684030856009832629f3b9a7fdd676))
+
+## [2.16.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.16.0...2.16.1) (2026-12-01)
+
+### Bug Fixes
+
+* **api:** MED-125 / plus d'avertissement BASE quand l'offre choisie remplace le code du contrat ([39b7d48](https://github.com/MyElectricalData/myelectricaldata_new/commit/39b7d48e17b90846e0bd0859598c3dab9d5336a3))
+* **api:** option tarifaire de l'offre choisie quand la passerelle n'en donne pas ([9d8a650](https://github.com/MyElectricalData/myelectricaldata_new/commit/9d8a65090f329ba77ab276ae0f2d708224d77d7e))
+
+### Refactoring
+
+* **web:** MED-124 / une seule queryOptions pour la clé export-configs ([ad0b530](https://github.com/MyElectricalData/myelectricaldata_new/commit/ad0b5305f5a001212bf9771c1bff370723d1f224)), closes [#213](https://github.com/MyElectricalData/myelectricaldata_new/issues/213)
+
+## [2.16.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.15.7...2.16.0) (2026-11-30)
+
+### Features
+
+* **api:** rendre facultatifs les capteurs Tempo et Zen Flex de l'export Home Assistant ([a453de9](https://github.com/MyElectricalData/myelectricaldata_new/commit/a453de9f9bc3bf2cba5852a8e261f9464027bd51)), closes [#209](https://github.com/MyElectricalData/myelectricaldata_new/issues/209)
+
+### Bug Fixes
+
+* **web:** configurations d'export toujours relues depuis le serveur ([392b1da](https://github.com/MyElectricalData/myelectricaldata_new/commit/392b1da0b94f584eadb75d1148ad4dc122d5e481))
+
+## [2.15.7](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.15.6...2.15.7) (2026-11-29)
+
+### Bug Fixes
+
+* **api:** MED-122 / consommation detail : refus 400 ADAM-ERR0191 rendu en ENEDIS_ERROR et memorise 7 jours ([da7840b](https://github.com/MyElectricalData/myelectricaldata_new/commit/da7840b7cb96b7a437789ac0761f94b9479aa335))
+
+## [2.15.6](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.15.5...2.15.6) (2026-11-29)
+
+### Bug Fixes
+
+* **api:** ne plus redemander la courbe de charge non souscrite chez Enedis ([cf92f53](https://github.com/MyElectricalData/myelectricaldata_new/commit/cf92f533cd4e2599ddb446328ee642fffa783d42))
+
+## [2.15.5](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.15.4...2.15.5) (2026-11-23)
+
+### Bug Fixes
+
+* **api:** HC et HP de l'export Home Assistant selon le pas de la courbe ([959032d](https://github.com/MyElectricalData/myelectricaldata_new/commit/959032d6b7ac611f637a9876eb278de90a47be2f)), closes [Marlboro62/content-card-linky-new#13](https://github.com/Marlboro62/content-card-linky-new/issues/13)
+* **api:** MED-126 / HC et HP de la carte Linky selon le pas de chaque relevé ([94050c2](https://github.com/MyElectricalData/myelectricaldata_new/commit/94050c2d88da73e606deb16f025a45154971340d))
+* **api:** MED-126 / pas de repli déduit des seuls relevés sans pas déclaré ([39b11a5](https://github.com/MyElectricalData/myelectricaldata_new/commit/39b11a5fb75f7bb7c1853a11775e56d737424e28))
+
+## [2.15.4](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.15.3...2.15.4) (2026-11-22)
+
+### Bug Fixes
+
+* **api:** 403 attendu sur /admin/shared-pdls journalisé en INFO ([a2eaab7](https://github.com/MyElectricalData/myelectricaldata_new/commit/a2eaab7695081bf8275cd3803df522834eefd2bc))
+* **api:** MED-120 / seul le 403 de /admin/shared-pdls reste attendu, un 401 reste en ERROR ([fe5f673](https://github.com/MyElectricalData/myelectricaldata_new/commit/fe5f673d10381c986a5b702f4438111fc05c4817)), closes [#207](https://github.com/MyElectricalData/myelectricaldata_new/issues/207)
+
+## [2.15.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.15.2...2.15.3) (2026-11-20)
+
+### Bug Fixes
+
+* **api:** consentement accepté quand un PDL est déjà lié au même compte ([24e0f3a](https://github.com/MyElectricalData/myelectricaldata_new/commit/24e0f3a5b161df2c4bb107b99fb6c8f88d92b976)), closes [#206](https://github.com/MyElectricalData/myelectricaldata_new/issues/206)
+
+## [2.15.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.15.1...2.15.2) (2026-11-15)
+
+### Bug Fixes
+
+* **api:** MED-115 / arrêt du batch de courbe de charge sur un refus Enedis 401, 403 ou 429 ([6f0b583](https://github.com/MyElectricalData/myelectricaldata_new/commit/6f0b58349f3a6ab64fb6546aa2a5095476b011d6))
+* **api:** MED-115 / pas de repli v5 sur un refus d'accès ou de quota Enedis ([351cd5c](https://github.com/MyElectricalData/myelectricaldata_new/commit/351cd5cdecadb9c8232f9fa7d9448254f6d4845d))
+* **api:** MED-115 / pool PostgreSQL dimensionné et transaction du jeton libérée ([fd158f1](https://github.com/MyElectricalData/myelectricaldata_new/commit/fd158f139f6ff36fa0e5e75aef852af3ac4dfba9))
+
+## [2.15.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.15.0...2.15.1) (2026-11-03)
+
+### Bug Fixes
+
+* **api:** MED-103 / lecture quotidienne : une ligne par jour, la plus récente ([b11164e](https://github.com/MyElectricalData/myelectricaldata_new/commit/b11164e0b9693f06fc59a6ae5db13b2ba5353fbb))
+* **api:** MED-103 / migration : purge des doublons quotidiens et index partiel sous PostgreSQL < 15 ([255d49f](https://github.com/MyElectricalData/myelectricaldata_new/commit/255d49f53ae00bdb89ac08ac556b9c4f82bc2508))
+* **api:** MED-103 / revue : import V1 sans cible nommee, tests doublons compatibles PG 14 ([de0ef55](https://github.com/MyElectricalData/myelectricaldata_new/commit/de0ef55d7e82d28bf9378c97e9af192b620f382f))
+* **api:** MED-103 / upsert quotidien sans doublon sous PostgreSQL < 15 ([2b2848b](https://github.com/MyElectricalData/myelectricaldata_new/commit/2b2848ba7c2de131b0aaf0a5ed9b7a7d2205a3e8))
+
+## [2.15.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.14.2...2.15.0) (2026-11-03)
+
+### Features
+
+* **client:** MED-112 / adaptateur passerelle en impersonation pour les PDL partagés ([ab07571](https://github.com/MyElectricalData/myelectricaldata_new/commit/ab07571a251a18a3bdec6553f628def4cf06c8fd))
+* **client:** MED-112 / choix des PDL partagés PDL par PDL ([04c6977](https://github.com/MyElectricalData/myelectricaldata_new/commit/04c6977c35bfc72e40b66d365912257f8f782d4e))
+* **client:** MED-112 / propriétaire distant des PDL partagés (modèle et migration) ([4bbc029](https://github.com/MyElectricalData/myelectricaldata_new/commit/4bbc029ee816959b1910d52bf77def17f1710edd))
+* **client:** MED-112 / synchro des PDL partagés choisis et purge au retrait du partage ([d780a31](https://github.com/MyElectricalData/myelectricaldata_new/commit/d780a31a275561c20ceadff6f7e0cc802b21b41b))
+
+### Bug Fixes
+
+* **api:** MED-112 / corrections de revue de la synchro des PDL partagés ([59a50b9](https://github.com/MyElectricalData/myelectricaldata_new/commit/59a50b9d620ce5e02d70fc669d3377b99b92ce92))
+* **auth:** MED-112 / l'impersonation accepte les admins d'ADMIN_EMAILS ([c42174a](https://github.com/MyElectricalData/myelectricaldata_new/commit/c42174a86801e7220fea200a01e00b74a0fc3c4d))
+* **client:** MED-112 / recopier la liaison conso/production des PDL ([292880f](https://github.com/MyElectricalData/myelectricaldata_new/commit/292880f2f061c8a771ef5cbc7ee1f4005e28c963))
+
+## [2.14.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.14.1...2.14.2) (2026-11-03)
+
+### Bug Fixes
+
+* **web:** MED-112 / bilan et pages conso/prod sur les PDL partagés ([895f01a](https://github.com/MyElectricalData/myelectricaldata_new/commit/895f01a993fd8294459915d6194e4ef902aba145))
+* **web:** MED-112 / useAllPdls n'appelle /admin/shared-pdls qu'en mode serveur ([fe9baca](https://github.com/MyElectricalData/myelectricaldata_new/commit/fe9baca37e058919dd25a8f2225010232f3e9680))
+
+## [2.14.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.14.0...2.14.1) (2026-11-01)
+
+### Bug Fixes
+
+* **api:** MED-104 / dates typees dans la detection des jours manquants sous SQLite ([addf3e2](https://github.com/MyElectricalData/myelectricaldata_new/commit/addf3e2fa5456089686c4f346e626448bb1e55ab)), closes [#192](https://github.com/MyElectricalData/myelectricaldata_new/issues/192)
+
+## [2.14.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.13.4...2.14.0) (2026-11-01)
+
+### Features
+
+* **client, ha:** export des couts, puissance max et capteur de depassement ([9d29446](https://github.com/MyElectricalData/myelectricaldata_new/commit/9d29446dca0355457d3fb29fd7715e2c0dd75a0d))
+
+### Bug Fixes
+
+* **api:** MED-100 / aligne les coûts et la Pmax de la PR [#125](https://github.com/MyElectricalData/myelectricaldata_new/issues/125) sur main 2.13 ([cd0ea71](https://github.com/MyElectricalData/myelectricaldata_new/commit/cd0ea716947d3d8842a37f6dd0b782589866a948))
+* **api:** MED-100 / coût total importé en statistique externe <prefix>:cost_<pdl> ([98b9653](https://github.com/MyElectricalData/myelectricaldata_new/commit/98b9653b5440f915532fbc56e61ef3b876311136))
+* **api:** MED-100 / revue Codex : coût total sur sa propre reprise, complétude PT15M, puissance du contrat, coûts sans state_class ([83f3a8e](https://github.com/MyElectricalData/myelectricaldata_new/commit/83f3a8eed97486ea05ead8dcfd7ba2f320dcf302))
+* **api:** MED-100 / revue Codex, prix du jour, couverture detaillee et Pmax sans repli ([46b825f](https://github.com/MyElectricalData/myelectricaldata_new/commit/46b825f4ad204b5bf8fd175d5b0fac8664cb7fab))
+* **ha:** use valid MDI icon for max power over subscribed binary sensor ([a451268](https://github.com/MyElectricalData/myelectricaldata_new/commit/a45126800d1416f818dbe264f2ce215246adbc82))
+* **web:** MED-100 / entity_id du coût affiché avec le préfixe d'entité configuré ([73b7642](https://github.com/MyElectricalData/myelectricaldata_new/commit/73b7642029e080675e176bf6fdd412e982cf3c64))
+
+## [2.13.4](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.13.3...2.13.4) (2026-11-01)
+
+### Bug Fixes
+
+* **web:** ajustements responsives sur mobiles et petits écrans ([a3c7810](https://github.com/MyElectricalData/myelectricaldata_new/commit/a3c7810c7318017f83e2c27021fc053bf6e2f5a6))
+* **web:** MED-101 / plages HC de PDLCard en ligne a partir de sm, xs n'existe pas ([35060e5](https://github.com/MyElectricalData/myelectricaldata_new/commit/35060e5093469c169195ea4019ca2685c6d3f453))
+* **web:** MED-101 / titre de PageHeader a la ligne des sm, truncate imposait nowrap ([a4700e6](https://github.com/MyElectricalData/myelectricaldata_new/commit/a4700e66fb4a7992ee988ee168f357b08e457a59))
+
+## [2.13.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.13.2...2.13.3) (2026-11-01)
+
+### Bug Fixes
+
+* **web:** make mobile menu scrollable and lock background scroll ([84b458f](https://github.com/MyElectricalData/myelectricaldata_new/commit/84b458ff024030b4e16ba0d632111bfdd5ea3c94))
+
+## [2.13.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.13.1...2.13.2) (2026-10-31)
+
+### Bug Fixes
+
+* **web:** répartition HC/HP au prorata des minutes dans les pages Consommation ([8bc9b65](https://github.com/MyElectricalData/myelectricaldata_new/commit/8bc9b65b85774b105152f4cbc71890b202f2db6f)), closes [#193](https://github.com/MyElectricalData/myelectricaldata_new/issues/193)
+
+## [2.13.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.13.0...2.13.1) (2026-10-31)
+
+### Bug Fixes
+
+* **api:** MED-81 / l'option tarifaire suit l'offre aux prix saisis ([df794f2](https://github.com/MyElectricalData/myelectricaldata_new/commit/df794f23536a5eac678350dabc03f845702e9b87)), closes [#179](https://github.com/MyElectricalData/myelectricaldata_new/issues/179)
+
+## [2.13.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.12.5...2.13.0) (2026-10-31)
+
+### Features
+
+* **api:** saisir les prix de son offre en mode client ([fdc8a21](https://github.com/MyElectricalData/myelectricaldata_new/commit/fdc8a218e778d12bba1de22d58edc8107fa0b19d))
+
+### Bug Fixes
+
+* **api:** MED-93 / prorata HC/HP des stats sur le pas de chaque releve, HP + HC = total ([e35a8d9](https://github.com/MyElectricalData/myelectricaldata_new/commit/e35a8d9323fda16bfb882fe939a9159f148cdab6))
+* **web:** montants de l'offre saisie affichés au format français ([bce3741](https://github.com/MyElectricalData/myelectricaldata_new/commit/bce37414936224502857c052ae861538ad2a87c4))
+
+## [2.12.5](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.12.4...2.12.5) (2026-10-31)
+
+### Bug Fixes
+
+* **api:** borner aussi les lectures de l'interface à la mise en service du contrat ([b965342](https://github.com/MyElectricalData/myelectricaldata_new/commit/b965342027bc2402ad613a4b27557dfef9e62bf7)), closes [#188](https://github.com/MyElectricalData/myelectricaldata_new/issues/188)
+* **api:** ne pas synchroniser avant la mise en service du contrat ([7660691](https://github.com/MyElectricalData/myelectricaldata_new/commit/7660691fc2e91c837ee7aec653202a77c1bbf64b)), closes [#188](https://github.com/MyElectricalData/myelectricaldata_new/issues/188)
+* **api:** répartir les créneaux HC/HP au prorata des minutes ([b0192f7](https://github.com/MyElectricalData/myelectricaldata_new/commit/b0192f7a7ba4d6184b8d469aa9c060783f7d2679))
+
+## [2.12.4](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.12.3...2.12.4) (2026-10-31)
+
+### Bug Fixes
+
+* **api:** retablir le format v1 d'ecowatt et tempo pour content-card-linky ([60720e2](https://github.com/MyElectricalData/myelectricaldata_new/commit/60720e2c9eff2cf202b67fdaa1c5101872a69072)), closes [#190](https://github.com/MyElectricalData/myelectricaldata_new/issues/190)
+
+## [2.12.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.12.2...2.12.3) (2026-10-31)
+
+### Bug Fixes
+
+* **api:** MED-86 / la liste pending renvoie power_variants ([9b2ecf4](https://github.com/MyElectricalData/myelectricaldata_new/commit/9b2ecf45304d76cb10b39c58e662f41b907478e7))
+
+## [2.12.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.12.1...2.12.2) (2026-10-31)
+
+### Bug Fixes
+
+* **api:** MED-89 / logs Valkey en listes plafonnees par niveau ([ccf6c07](https://github.com/MyElectricalData/myelectricaldata_new/commit/ccf6c076f43914597cd8bcc27882d4508a197106))
+* **helm:** MED-88 / maxMemory valkey pris en compte et limite 512Mi ([b18aba0](https://github.com/MyElectricalData/myelectricaldata_new/commit/b18aba0b8658ce2c1bfdccdf7f651cc506067554))
+
+## [2.12.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.12.0...2.12.1) (2026-10-28)
+
+### Bug Fixes
+
+* **export:** MED-83 / declarer entity_language dans le schema Home Assistant ([b64c4be](https://github.com/MyElectricalData/myelectricaldata_new/commit/b64c4be7bac17fd775c113d6269ef179643010b9)), closes [#172](https://github.com/MyElectricalData/myelectricaldata_new/issues/172)
+* **web:** MED-82 / taux de taxes à la date du prix de l'offre ([23495dd](https://github.com/MyElectricalData/myelectricaldata_new/commit/23495ddf63d2e5a112415c5ef38e8129ef1dbfbd)), closes [#176](https://github.com/MyElectricalData/myelectricaldata_new/issues/176)
+
+## [2.12.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.11.0...2.12.0) (2026-10-28)
+
+### Features
+
+* **export:** attribut last_year de l'export content-card-linky ([621dbd0](https://github.com/MyElectricalData/myelectricaldata_new/commit/621dbd0b465e2d42fb905e3915291d986fa4de5e)), closes [Marlboro62/content-card-linky-new#2](https://github.com/Marlboro62/content-card-linky-new/issues/2)
+* **export:** noms des entités Home Assistant en français, option entity_language ([2de1c75](https://github.com/MyElectricalData/myelectricaldata_new/commit/2de1c75a545659b60c8d14ff48edb1a287296480))
+* **web:** détail des taxes comprises dans le coût (accise, TVA) ([de6e43a](https://github.com/MyElectricalData/myelectricaldata_new/commit/de6e43a0fc65bad9f322f0d743d8cdf82e46563f))
+
+### Bug Fixes
+
+* **api:** MED-79 / import V1 controle les colonnes lues au lieu de la revision Alembic ([2db43a8](https://github.com/MyElectricalData/myelectricaldata_new/commit/2db43a81ee823c0f007fec32b93eedbc0280faa1)), closes [#164](https://github.com/MyElectricalData/myelectricaldata_new/issues/164) [#164](https://github.com/MyElectricalData/myelectricaldata_new/issues/164)
+* **contribute:** MED-80 / bascule en proposition apres un 403 sur la creation directe ([2e70b7e](https://github.com/MyElectricalData/myelectricaldata_new/commit/2e70b7ec10dda06b2a089b6679b8137f0e1b4ab8))
+* **contribute:** MED-80 / contribution fournisseur seul et approbations alignees ([328927b](https://github.com/MyElectricalData/myelectricaldata_new/commit/328927bcb124a37a1b750d34a6349b8a605e802a))
+* **contribute:** MED-80 / proposer un fournisseur par contribution ([0eb8489](https://github.com/MyElectricalData/myelectricaldata_new/commit/0eb84899340ab7fa12716e0b2811ae5b1633554c))
+* **export:** année précédente à date jusqu'au même jour, pas au 28 ([f6c7cd6](https://github.com/MyElectricalData/myelectricaldata_new/commit/f6c7cd636c797c1e14fcae5116ef23b759fad1fa))
+
+## [2.11.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.10.0...2.11.0) (2026-10-28)
+
+### Features
+
+* **docker:** MED-75 / docker-compose.client.yml a un seul service ([614d760](https://github.com/MyElectricalData/myelectricaldata_new/commit/614d760d39892cc2a9cc9f3d17d0ae74ea4319dc))
+* **docker:** MED-75 / image client unique, front et API dans un conteneur ([a38bd67](https://github.com/MyElectricalData/myelectricaldata_new/commit/a38bd67e21a0c7ac915e2dfc874a70e67eb362c4))
+
+### Bug Fixes
+
+* **docker:** MED-75 / sonde de l'image client insensible a ALLOWED_HOSTS ([ef054e3](https://github.com/MyElectricalData/myelectricaldata_new/commit/ef054e3649c5d1100bd41e71189ebd4598279a57))
+
+### Refactoring
+
+* **web:** MED-75 / env.js et proxy /api dans un script partage runtime-config.sh ([c6eedfa](https://github.com/MyElectricalData/myelectricaldata_new/commit/c6eedfa0dabede3d1b56869af2003c4a8ebc295c))
+
+## [2.10.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.9.2...2.10.0) (2026-10-27)
+
+### Features
+
+* **web:** lien « Passerelle » dans le menu en mode client ([01cd966](https://github.com/MyElectricalData/myelectricaldata_new/commit/01cd966118b8bbb81b9a5c29ce0bc0fdbef775c5)), closes [#142](https://github.com/MyElectricalData/myelectricaldata_new/issues/142)
+
+### Bug Fixes
+
+* **api:** compter et expliquer l'import Energy Dashboard planifié ([8322f4b](https://github.com/MyElectricalData/myelectricaldata_new/commit/8322f4b37c35d397bfa94dc2c3d63b49409fcf62)), closes [#177](https://github.com/MyElectricalData/myelectricaldata_new/issues/177)
+* **api:** synchroniser et accepter les offres obsolètes en mode client ([6433bf7](https://github.com/MyElectricalData/myelectricaldata_new/commit/6433bf7b43368da99a4c256513de10684a024239)), closes [#173](https://github.com/MyElectricalData/myelectricaldata_new/issues/173)
+* **web:** texte d'exemple clair pour le jeton Home Assistant ([428de28](https://github.com/MyElectricalData/myelectricaldata_new/commit/428de2857d97d4084663923194cf3772741dedad)), closes [#177](https://github.com/MyElectricalData/myelectricaldata_new/issues/177)
+
+## [2.9.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.9.1...2.9.2) (2026-10-27)
+
+### Bug Fixes
+
+* **api:** MED-53 / approbation d'une nouvelle grille identique en unitaire et en lot ([2e9e319](https://github.com/MyElectricalData/myelectricaldata_new/commit/2e9e3193f7d92d2981778045c970b37fffdfc17c)), closes [#145](https://github.com/MyElectricalData/myelectricaldata_new/issues/145)
+* **contribute:** MED-53 / revue Codex, lot sans clôture orpheline et réimport sans clôture périmée ([37f938a](https://github.com/MyElectricalData/myelectricaldata_new/commit/37f938a959a8604aecc0404da4b24e7b9cf66b11))
+* **contribute:** MED-53 / veille couverte jusqu'a minuit heure de Paris et grille sans valid_from close ([b89dd0e](https://github.com/MyElectricalData/myelectricaldata_new/commit/b89dd0efedf5efd28d9d20e8af10eb773c4322e3)), closes [#158](https://github.com/MyElectricalData/myelectricaldata_new/issues/158)
+* **web:** MED-53 / grilles ouvertes multiples et groupes compares avec leur nom ([d512d40](https://github.com/MyElectricalData/myelectricaldata_new/commit/d512d402e22fb6bd4c4a75fb9714fff2ebd85ff7)), closes [#158](https://github.com/MyElectricalData/myelectricaldata_new/issues/158)
+* **web:** MED-53 / import IA, une nouvelle grille clot l'ancienne a la veille ([ac093cd](https://github.com/MyElectricalData/myelectricaldata_new/commit/ac093cd6c618562a6c0b448b11559369f8cf2616)), closes [#145](https://github.com/MyElectricalData/myelectricaldata_new/issues/145)
+* **web:** MED-53 / revue, cloture apres validation et debuts compares au jour ([7cab82b](https://github.com/MyElectricalData/myelectricaldata_new/commit/7cab82b3bacd515b0ef72fd3963cb1df774cc218))
+
+## [2.9.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.9.0...2.9.1) (2026-10-26)
+
+### Bug Fixes
+
+* **web:** MED-68 / corrections de revue du rafraichissement automatique ([2dac887](https://github.com/MyElectricalData/myelectricaldata_new/commit/2dac887c05512735a526f7bdd9cda3efee97f9b6))
+* **web:** MED-68 / recuperation automatique des donnees en mode client ([4e91fb2](https://github.com/MyElectricalData/myelectricaldata_new/commit/4e91fb22d25f4581f8c8509653512f14353f01d2))
+
+## [2.9.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.8.1...2.9.0) (2026-10-16)
+
+### Features
+
+* **web:** MED-67 / lien « changer d'offre » dans le badge d'offre close ([f3b5b64](https://github.com/MyElectricalData/myelectricaldata_new/commit/f3b5b647b84da3cb50ea0ba4d1a8cb1c953c4070))
+
+### Bug Fixes
+
+* **web:** MED-67 / Consommation € retrouve l'offre du PDL même close ([f2dc283](https://github.com/MyElectricalData/myelectricaldata_new/commit/f2dc28343ee2a11e9e57679266f9137b6573c71e))
+* **web:** MED-67 / une seule définition de la requête des fournisseurs ([e75db23](https://github.com/MyElectricalData/myelectricaldata_new/commit/e75db235308c7170e2d05083ad4964dd99020632))
+* **web:** MED-67 / une seule définition de la requête des offres avec historique ([c28544b](https://github.com/MyElectricalData/myelectricaldata_new/commit/c28544b479cbfd1172a8185cc63b46affad53849))
+
+## [2.8.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.8.0...2.8.1) (2026-10-16)
+
+### Bug Fixes
+
+* **api:** MED-64 / l import V1 elargit les bornes des statuts de synchro ([b16fd0a](https://github.com/MyElectricalData/myelectricaldata_new/commit/b16fd0a5a3fbf123b5d350569b35f63de3454d10))
+* **api:** MED-64 / ne combler via la passerelle que les trous de sa fenetre ([b041085](https://github.com/MyElectricalData/myelectricaldata_new/commit/b041085c9a954854232488b7f119dc28cbc47467))
+* **web:** MED-64 / afficher toutes les annees disponibles dans les agregats ([af18400](https://github.com/MyElectricalData/myelectricaldata_new/commit/af18400bfc78ad972098ef64b59a289058b977e0))
+* **web:** MED-64 / demander tout l historique local au lieu de 3 ans ([d4df0d2](https://github.com/MyElectricalData/myelectricaldata_new/commit/d4df0d2fc2e02fdf7f5e7137d65afccc7694f2af))
+* **web:** MED-64 / libelles de profondeur selon la plage chargee ([7a13b61](https://github.com/MyElectricalData/myelectricaldata_new/commit/7a13b615cd92cf42261bd7cf3ad6d8edecba3d4e))
+* **web:** MED-64 / morceaux journaliers a fin incluse, sans chevauchement ([154cd11](https://github.com/MyElectricalData/myelectricaldata_new/commit/154cd112b6ef8342892dc1d1aa990ff3a90b33f5))
+* **web:** MED-64 / morceaux journaliers contigus, calendrier de la courbe et periodes en UTC ([183cba4](https://github.com/MyElectricalData/myelectricaldata_new/commit/183cba42e65f6083337225d35481dd7682170761))
+
+## [2.8.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.7.1...2.8.0) (2026-10-16)
+
+### Features
+
+* **api:** MED-65 / client local sur SQLite ([65ca4bc](https://github.com/MyElectricalData/myelectricaldata_new/commit/65ca4bc9aeaaa4e0ada0fd82a96484e81e027e11))
+* **docker:** MED-65 / compose client sur SQLite, sans service PostgreSQL ([4594dc2](https://github.com/MyElectricalData/myelectricaldata_new/commit/4594dc2b050472aab5ea336ca537f134bd11b2f2))
+* **helm:** MED-65 / client sur SQLite quand aucune base PostgreSQL n'est configurée ([f4a548c](https://github.com/MyElectricalData/myelectricaldata_new/commit/f4a548cb17f1e72b51b3e056d196f8b18e99e3d9))
+* **helm:** MED-65 / refuser le mode SQLite sans persistance du backend ([460c920](https://github.com/MyElectricalData/myelectricaldata_new/commit/460c920b2773077b4df291a5404d030ece37b592))
+
+### Bug Fixes
+
+* **api:** MED-65 / amorcage SQLite rejouable apres un premier demarrage interrompu ([c1505fa](https://github.com/MyElectricalData/myelectricaldata_new/commit/c1505fa6d1c9cebbbc03e58435db435d162f3a72))
+* **helm:** MED-65 / garder le PVC du backend a la desinstallation en mode SQLite ([6863da0](https://github.com/MyElectricalData/myelectricaldata_new/commit/6863da0a923c2030c880d09b4564a66ed240c90b))
+
+## [2.7.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.7.0...2.7.1) (2026-10-15)
+
+### Bug Fixes
+
+* **web:** MED-63 / appliquer les correctifs Alpine sur l'image nginx (CVE-2026-85091) ([f1ca8b5](https://github.com/MyElectricalData/myelectricaldata_new/commit/f1ca8b590db46d128908a1fca1508fd3491210f2))
+
+## [2.7.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.6.1...2.7.0) (2026-10-15)
+
+### Features
+
+* **api:** MED-60 / import de l'historique du client local V1 ([9dae78c](https://github.com/MyElectricalData/myelectricaldata_new/commit/9dae78cd6d0fc8bcb435ee92428dce30219e7bee))
+
+### Bug Fixes
+
+* **api:** MED-60 / import V1 aligné sur les fenêtres de synchro V2 (revue) ([ba3b328](https://github.com/MyElectricalData/myelectricaldata_new/commit/ba3b3280bc833454c7fea00d3617f59200698ab6))
+* **api:** MED-60 / indiquer la synchro des PDL quand l'import V1 en ignore ([d1a2db4](https://github.com/MyElectricalData/myelectricaldata_new/commit/d1a2db47953a6ea37e48d6224adebbaa0bcf0c70))
+* **api:** MED-60 / refuser l'import V1 vers un PostgreSQL < 15 ([8b20c66](https://github.com/MyElectricalData/myelectricaldata_new/commit/8b20c6681a9d94872c58beca52695c47856ba0d0))
+
+## [2.6.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.6.0...2.6.1) (2026-10-15)
+
+### Bug Fixes
+
+* **sync:** gracefully handle gateway 404 on Zen Flex calendar ([b7949dc](https://github.com/MyElectricalData/myelectricaldata_new/commit/b7949dcf8bc3e40ae998dc92e65bbbf762e77041))
+* **sync:** MED-50 / quota passerelle en HTTP 200 et arret du PDL entier ([9dd665c](https://github.com/MyElectricalData/myelectricaldata_new/commit/9dd665cbf4989f56fe8cfb20570d12c0013036cf)), closes [#137](https://github.com/MyElectricalData/myelectricaldata_new/issues/137)
+* **sync:** MED-50 / suspendre la synchro du compte jusqu'a minuit UTC apres un quota ([c973fc0](https://github.com/MyElectricalData/myelectricaldata_new/commit/c973fc02b1ab3114d1fca7e8fb302fd65770323f))
+
+## [2.6.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.5.6...2.6.0) (2026-10-15)
+
+### Features
+
+* **api:** MED-43 / cache négatif des refus 400 par jour ([c5e0576](https://github.com/MyElectricalData/myelectricaldata_new/commit/c5e0576a41d539d301042845cd511e5d52f37945))
+* **web:** MED-52 / proxy /api optionnel du conteneur frontend (API_PROXY_URL) ([d3e6f3e](https://github.com/MyElectricalData/myelectricaldata_new/commit/d3e6f3e1c34fd933fc68d58fdfe12b9f67142152))
+
+### Bug Fixes
+
+* **api:** MED-43 / marques par jour réservées aux refus de période ([8b9945e](https://github.com/MyElectricalData/myelectricaldata_new/commit/8b9945e1eef0b4b9c1dbb618a036d0ef8e3332f8))
+* **docker:** MED-52 / compose client avec PostgreSQL et images publiques myelectricaldata_new ([f8876ac](https://github.com/MyElectricalData/myelectricaldata_new/commit/f8876acd87c8a9318e94d094a5305468ad46a63b)), closes [#108](https://github.com/MyElectricalData/myelectricaldata_new/issues/108)
+* **docker:** MED-52 / SECRET_KEY vide par défaut au lieu d'une clé publique connue ([ca498f6](https://github.com/MyElectricalData/myelectricaldata_new/commit/ca498f6e57f4674f1044c9ef9e1b65a82832846f))
+* MED-52 / corrections de la revue (DNS du proxy, mot de passe PostgreSQL, docs Helm et serveur) ([b4d78ad](https://github.com/MyElectricalData/myelectricaldata_new/commit/b4d78ad33533a8103abd3c4ab64060628915ea8d))
+
+## [2.5.6](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.5.5...2.5.6) (2026-10-15)
+
+### Bug Fixes
+
+* **api:** MED-43 / servir le jour récent partiel quand Enedis renvoie vide ([8ff0e7c](https://github.com/MyElectricalData/myelectricaldata_new/commit/8ff0e7c1b1232b06458a886a73205520413c4760))
+
+## [2.5.5](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.5.4...2.5.5) (2026-10-15)
+
+### Bug Fixes
+
+* **api:** resolve static dir and pyproject.toml relative to the package ([5b56f3c](https://github.com/MyElectricalData/myelectricaldata_new/commit/5b56f3c40d5e623d36b1b7005fa66e689812f679))
+* **web:** resolve SSE export URLs from runtime API base URL ([e5699ae](https://github.com/MyElectricalData/myelectricaldata_new/commit/e5699aed5fcd992d3ff2bffabe4cbfd0705d3460))
+
+## [2.5.4](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.5.3...2.5.4) (2026-10-15)
+
+### Bug Fixes
+
+* **sync:** prise en compte du HTTP 429 et résilience de l'adresse ([28ece03](https://github.com/MyElectricalData/myelectricaldata_new/commit/28ece03b1abfe430a03dc15d45b962ea05c1cd8a))
+* **web:** MED-24 / chaque relevé compte pour son propre pas (kWh, production, bilan) ([58c76d5](https://github.com/MyElectricalData/myelectricaldata_new/commit/58c76d58305b2109b855c273586951ea37bdad8f))
+* **web:** MED-24 / comparaisons ramenées sur les créneaux du jour affiché ([1239f01](https://github.com/MyElectricalData/myelectricaldata_new/commit/1239f014dbd976ee39b1a92d33ccecbe94ca9df5))
+* **web:** MED-24 / pas par relevé dans l'Euro, le Simulateur, les exports et les comparaisons ([22cc191](https://github.com/MyElectricalData/myelectricaldata_new/commit/22cc191fe7f57c0526a123199b1cbc51d1bee875))
+* **web:** MED-24 / suites de la revue (fuseau, pas nul, replis, libellé du pas) ([d76a691](https://github.com/MyElectricalData/myelectricaldata_new/commit/d76a691af5ef9e6914a9514caaa0ae0af62c0107))
+
+## [2.5.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.5.2...2.5.3) (2026-10-14)
+
+### Refactoring
+
+* **export:** MED-48 / déclarer _ha_version sur HomeAssistantExporter ([cafa022](https://github.com/MyElectricalData/myelectricaldata_new/commit/cafa022faee5e848b88ad2874992b61142082454))
+
+## [2.5.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.5.1...2.5.2) (2026-10-14)
+
+### Bug Fixes
+
+* **export:** mean_type et unit_class dans les métadonnées de recorder/import_statistics (HA 2025.11+) ([7c57021](https://github.com/MyElectricalData/myelectricaldata_new/commit/7c57021cb8265748dd34194942346445c580f6c3))
+* **scheduler:** MED-32 / zen_flex compté dans l'export MQTT planifié ([069a991](https://github.com/MyElectricalData/myelectricaldata_new/commit/069a991dbf5a047d8d3cf92269398a31455a9029))
+
+## [2.5.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.5.0...2.5.1) (2026-10-14)
+
+### Bug Fixes
+
+* **export:** support MQTT in scheduler and correct models imports in mqtt exporter ([93273cd](https://github.com/MyElectricalData/myelectricaldata_new/commit/93273cd0ebf0e17315d3a386139d60f36c12ba65))
+* **web:** prise en compte du pas par point (PT15M/PT30M) dans les calculs de consommation ([bd813ff](https://github.com/MyElectricalData/myelectricaldata_new/commit/bd813ffc991fde25b1b3c00e785f421c1db6861e))
+
+## [2.5.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.4.4...2.5.0) (2026-10-14)
+
+### Features
+
+* **api:** MED-43 / use_cache par défaut et cache négatif des refus 400 Enedis ([d0084df](https://github.com/MyElectricalData/myelectricaldata_new/commit/d0084df5c8e4744f6a93b66ed886aaa4324b45f6))
+
+### Bug Fixes
+
+* **api:** MED-43 / corrections de revue du cache par défaut ([51a6547](https://github.com/MyElectricalData/myelectricaldata_new/commit/51a6547f92409dbb767c8b2018216d175616b590))
+
+## [2.4.4](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.4.3...2.4.4) (2026-10-06)
+
+### Bug Fixes
+
+* **api:** MED-30 / plage rejetée par ADAM-ERR0123 mémorisée 24 h ([a9fae8a](https://github.com/MyElectricalData/myelectricaldata_new/commit/a9fae8acbc83aaf52317f09cc2fe19a4794a5d91))
+
+## [2.4.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.4.2...2.4.3) (2026-10-06)
+
+### Bug Fixes
+
+* **api:** MED-30 / cache jour par jour de /production/daily et /production/detail ([3ad2c63](https://github.com/MyElectricalData/myelectricaldata_new/commit/3ad2c635d18cb60884b3733a31001cc930e3f1b2))
+* **api:** MED-30 / corrections de la revue du cache jour par jour de la production ([a15599b](https://github.com/MyElectricalData/myelectricaldata_new/commit/a15599bd8d1126b519fd9ac4af02bd644b59b290))
+
+## [2.4.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.4.1...2.4.2) (2026-10-05)
+
+### Bug Fixes
+
+* **export:** MED-18 / dernière somme des séries absentes de la fenêtre de 30 jours ([6a20e8c](https://github.com/MyElectricalData/myelectricaldata_new/commit/6a20e8c50477e8486033369b48e39c04acc7f506)), closes [#111](https://github.com/MyElectricalData/myelectricaldata_new/issues/111)
+* **export:** MED-18 / import incrémental sans rejeu, repli sans suppression ([fa36b79](https://github.com/MyElectricalData/myelectricaldata_new/commit/fa36b79f3b1f2f5f2e6f99ba2f133eebe402a36f))
+* **export:** MED-18 / point de reprise par série en import incrémental home assistant ([dc0aae6](https://github.com/MyElectricalData/myelectricaldata_new/commit/dc0aae66ca9718f1ab362b60d1840318e83866a3))
+* **export:** MED-18 / sommes cumulées continues en import incrémental home assistant ([b7b5f6e](https://github.com/MyElectricalData/myelectricaldata_new/commit/b7b5f6eebe03dfe54cb8ea963ad04fa3e3d08093)), closes [#111](https://github.com/MyElectricalData/myelectricaldata_new/issues/111)
+
+## [2.4.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.4.0...2.4.1) (2026-10-05)
+
+### Bug Fixes
+
+* **web:** MED-29 / revue de la période d'analyse en mode client ([c5da979](https://github.com/MyElectricalData/myelectricaldata_new/commit/c5da9796bd6f5b750e2d64e24cc411f644410dfb))
+
+## [2.4.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.3.0...2.4.0) (2026-10-05)
+
+### Features
+
+* **web:** période d'analyse accessible en mode client ([793dae1](https://github.com/MyElectricalData/myelectricaldata_new/commit/793dae1824e02893ff0481961833684a0995b3fd))
+
+## [2.3.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.2.0...2.3.0) (2026-10-05)
+
+### Features
+
+* **api:** MED-27 / calendrier EDF Zen Flex (source, cache, route, synchro client) ([4c8c287](https://github.com/MyElectricalData/myelectricaldata_new/commit/4c8c2870b0b7fe33d5a524a32d77d6edce88241a))
+* **export:** MED-27 / capteurs zen flex et coût énergie au calendrier ([420114b](https://github.com/MyElectricalData/myelectricaldata_new/commit/420114b6d7ac3f2b663936dbca7c0ebcb4c77184))
+* **export:** MED-27 / heures creuses zen flex de la grille fournisseur edf ([db5424d](https://github.com/MyElectricalData/myelectricaldata_new/commit/db5424d47a46073ff08338b90eec7096a76af2ce))
+* **web:** MED-27 / entités zen flex dans la page home assistant ([2ad5fe7](https://github.com/MyElectricalData/myelectricaldata_new/commit/2ad5fe73ceeca393f6aaadf905e21af65cb5a1a5))
+
+### Bug Fixes
+
+* **api:** MED-22 / migration clean_offer_names_v2 portable PostgreSQL et SQLite ([3e0bc05](https://github.com/MyElectricalData/myelectricaldata_new/commit/3e0bc05a41e750f49f8f9aeb96194d6957d2f2bb)), closes [#127](https://github.com/MyElectricalData/myelectricaldata_new/issues/127)
+* **api:** MED-22 / nettoyage complet des noms dans une nouvelle migration ([35005d9](https://github.com/MyElectricalData/myelectricaldata_new/commit/35005d957480f5e8c14ed97583fec06fecb71f73))
+* **api:** MED-22 / normaliser le nom des offres a l'application d'une contribution ([3a5db09](https://github.com/MyElectricalData/myelectricaldata_new/commit/3a5db09d8811ecfb42cef0b23155866d230e3659))
+* **api:** MED-22 / recopier la puissance dans power_kva avant de la retirer du nom ([4330793](https://github.com/MyElectricalData/myelectricaldata_new/commit/433079379da027d6691cff3709d3383c192344b5))
+* **api:** MED-22 / scraper EDF, offres Zen Week-End sous leur nom commercial ([f0c5983](https://github.com/MyElectricalData/myelectricaldata_new/commit/f0c5983300502de9e2e890ae3e2c2fae27c42a65))
+* **api:** MED-27 / scraper zen flex aligné sur la convention des offres de la passerelle ([0f0c7ac](https://github.com/MyElectricalData/myelectricaldata_new/commit/0f0c7ac26ad5028939e00c678619328565d29129))
+* **export:** MED-27 / cast sqlalchemy masqué par typing.cast ([7dfe475](https://github.com/MyElectricalData/myelectricaldata_new/commit/7dfe47590e086d8b445ad8365e7f6099c3ec689f))
+* **export:** MED-27 / corrections de la revue zen flex ([fcc7da2](https://github.com/MyElectricalData/myelectricaldata_new/commit/fcc7da2bfe8bb233e33fd968b9a2ef8ac82c1a75))
+* **export:** MED-27 / zen flex sur le préfixe d'entités de MED-17 et migration chaînée ([517770c](https://github.com/MyElectricalData/myelectricaldata_new/commit/517770c15cdb5816705aa5ce058d2325b0934bb5))
+* MED-22 / garder "Option Flex" dans le nom des offres Zen Flex ([7d30b5c](https://github.com/MyElectricalData/myelectricaldata_new/commit/7d30b5c24bcdfec55307f14d28e2020764d52716))
+* MED-22 / migration plus sure (offres courantes, references, noms jamais vides) ([ce65bda](https://github.com/MyElectricalData/myelectricaldata_new/commit/ce65bda322af04af8c5d466d90a3725fe4e0f3fd))
+* MED-22 / ne plus envoyer la cle de groupe du front comme nom d'offre ([1f12b86](https://github.com/MyElectricalData/myelectricaldata_new/commit/1f12b8684dc46acf257ad80973b815ae8ccd06ff))
+* **offers:** MED-10 / wip fevrier 2026, nettoyage des noms d'offres et scraper edf ([ebb9027](https://github.com/MyElectricalData/myelectricaldata_new/commit/ebb9027037ee795f4e9610e553716b8d54403a3c))
+* **web:** MED-22 / corrections de la revue du decoupage de la page Contribute ([b4ae364](https://github.com/MyElectricalData/myelectricaldata_new/commit/b4ae3648ffd5e1d7923a7225099800ee927712fb))
+* **web:** MED-22 / dates de groupe en champs controles, avec bordure, effacement et badges ([bb55403](https://github.com/MyElectricalData/myelectricaldata_new/commit/bb55403456178d327645bf5361c0324c7b714699))
+* **web:** MED-22 / getCleanOfferName sur les memes regles que le backend ([ad709d2](https://github.com/MyElectricalData/myelectricaldata_new/commit/ad709d27243106bee9d243ae44810a7c7f957dba))
+* **web:** MED-22 / import IA, recharger les offres du serveur avant comparaison ([48c893b](https://github.com/MyElectricalData/myelectricaldata_new/commit/48c893b9dfea84efb6dd6ca95479446e66537f39))
+* **web:** MED-22 / import IA, repli sur l'offre expiree la plus recente ([0213312](https://github.com/MyElectricalData/myelectricaldata_new/commit/0213312ea54421c0ceffe67dbe0dd23b17e7f673))
+* **web:** MED-22 / libelles, couleurs et periodes comme avant le decoupage ([36742a8](https://github.com/MyElectricalData/myelectricaldata_new/commit/36742a801bc5dc1a187ad4215bfc998ca3860e09))
+* **web:** MED-22 / offres expirees sans suppression ni duplication en mode edition ([0968919](https://github.com/MyElectricalData/myelectricaldata_new/commit/09689191fb4c904cc3c6d4ca50492dd25091c79e))
+* **web:** MED-22 / periodsOverlap, une offre sans date face a une grille datee ne chevauche pas ([2275623](https://github.com/MyElectricalData/myelectricaldata_new/commit/22756237f7b22f741c275a920fae39d5a462840a))
+* **web:** MED-22 / sans fournisseur ou type "all", inviter a selectionner au lieu d'afficher les groupes ([b4243a3](https://github.com/MyElectricalData/myelectricaldata_new/commit/b4243a344bf4a75c530e859c3e42174bb6023f00))
+
+### Refactoring
+
+* **contribute:** MED-10 / wip fevrier 2026, decoupage de la page contribute ([f0c1a89](https://github.com/MyElectricalData/myelectricaldata_new/commit/f0c1a892c883fa9ca3f9076c1f8e5a6f53ca167c))
+* **web:** MED-22 / retirer l'etat du formulaire d'ajout mort et formatValue ([b20c036](https://github.com/MyElectricalData/myelectricaldata_new/commit/b20c036bbbd9c0405e76bc8babb3e3c94e78637b))
+
+## [2.2.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.1.2...2.2.0) (2026-10-05)
+
+### Features
+
+* **api:** MED-17 / get_day_total se replie sur les mesures détaillées ([8680779](https://github.com/MyElectricalData/myelectricaldata_new/commit/8680779683b186105741167161a51f7bf55d937a)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110) [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* **api:** MED-17 / l'adapter du mode client demande le cache serveur ([bb51d4d](https://github.com/MyElectricalData/myelectricaldata_new/commit/bb51d4da969c434c9c07a1c239639557258e0548)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* **api:** MED-17 / puissance max servie depuis la base locale, lots détaillés vides en attente ([4352ba5](https://github.com/MyElectricalData/myelectricaldata_new/commit/4352ba55474f7c600b1d29f6c0f1f9cc42ee7640)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110) [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* **api:** MED-17 / scheduler sobre, hôtes acceptés paramétrables, exports après sync ([68eb763](https://github.com/MyElectricalData/myelectricaldata_new/commit/68eb76383282b7c9e9dfce6662caa3b6708bbaa7)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* **api:** MED-17 / sync du mode client : J-1, rafraîchissement et puissance max ([a1a73f5](https://github.com/MyElectricalData/myelectricaldata_new/commit/a1a73f569dd7893e234564279e6c359a8b96cda9)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110) [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* **api:** MED-17 / table max_power_data et contraintes NULLS NOT DISTINCT ([17211ea](https://github.com/MyElectricalData/myelectricaldata_new/commit/17211eaa56a990bbef3fb3b1c97854b68c1f0033)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110) [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* **export:** MED-17 / préfixe des entités home assistant configurable ([843b006](https://github.com/MyElectricalData/myelectricaldata_new/commit/843b0065c4d2866d8d84e08b8038ac402612995d)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* **web:** MED-17 / aperçu des entités home assistant selon le préfixe ([1870f63](https://github.com/MyElectricalData/myelectricaldata_new/commit/1870f63f8ea71294e4a53e32338930d5ceb743a8)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* **web:** MED-17 / valeurs par défaut des formulaires d'export au démarrage du conteneur ([5e34dc3](https://github.com/MyElectricalData/myelectricaldata_new/commit/5e34dc3b5ef86d63d609d99fcbe1d66f2194db27)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+
+### Bug Fixes
+
+* **api:** MED-17 / corrections de la revue : sync unique, rafraîchissement sûr, use_cache transmis ([ffdfad5](https://github.com/MyElectricalData/myelectricaldata_new/commit/ffdfad5085247da4c06719cb1034149f74eed3a9))
+* **api:** MED-17 / puissance max : plage de dates inversée refusée ([ae4dce0](https://github.com/MyElectricalData/myelectricaldata_new/commit/ae4dce042e286263058c2fcc5c66014f2a12bc12)), closes [#128](https://github.com/MyElectricalData/myelectricaldata_new/issues/128)
+* **export:** MED-17 / tempo : jours restants par quota et prix de l'offre sélectionnée ([4338986](https://github.com/MyElectricalData/myelectricaldata_new/commit/4338986d16284bcb588195897f95575ca05f4051)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* MED-17 / corrections de la revue du lot 4 (préfixe, sondes de santé, tempo, env.js) ([1ec1218](https://github.com/MyElectricalData/myelectricaldata_new/commit/1ec12180e7160a48ea4af96e7261c5cde93bccf0))
+* **web:** MED-17 / corrections de la revue : découpage annuel en fin exclue, dédup des années ([fd0b4a9](https://github.com/MyElectricalData/myelectricaldata_new/commit/fd0b4a9550d867cb29f256f490f9aee87b4d665a))
+* **web:** MED-17 / échapper le HTML des réponses de test de PDLDetails (XSS) ([1f12692](https://github.com/MyElectricalData/myelectricaldata_new/commit/1f12692489ae16301a89126c9b45e762eaf0de59)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+* **web:** MED-17 / fin de période alignée sur MED-19 (fin incluse côté interface) ([dea32c9](https://github.com/MyElectricalData/myelectricaldata_new/commit/dea32c97eacd6fa4a2bc703c7d4543fa9713f239))
+* **web:** MED-17 / J-1 enfin affiché, invalidation des requêtes et calendrier détaillé ([7e06098](https://github.com/MyElectricalData/myelectricaldata_new/commit/7e0609834e752742a9b83ffe930b87ccf3436bd2)), closes [#110](https://github.com/MyElectricalData/myelectricaldata_new/issues/110)
+
+## [2.1.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.1.1...2.1.2) (2026-10-05)
+
+### Bug Fixes
+
+* **export:** MED-21 / corrections de la revue du coût et des tests ([84a9e7c](https://github.com/MyElectricalData/myelectricaldata_new/commit/84a9e7c66da91605db68114a870b17cdd3d66d8c))
+* **export:** MED-21 / coût du panneau énergie au prix du jour ([134bcca](https://github.com/MyElectricalData/myelectricaldata_new/commit/134bccacc775f298070f0dd01e02a388ad132a4a))
+* **export:** MED-21 / entity_id suggéré et préfixe de discovery personnalisé ([0ee8be8](https://github.com/MyElectricalData/myelectricaldata_new/commit/0ee8be833d7a21ddc883aded39572f162395574e))
+* **export:** MED-21 / pas de coût pour zen flex servie en seasonal ([07b03fd](https://github.com/MyElectricalData/myelectricaldata_new/commit/07b03fd88f5669785715602f4c9f607177c92e88))
+* **export:** MED-21 / tempo et ecowatt de l'exporteur mqtt générique ([1203ccc](https://github.com/MyElectricalData/myelectricaldata_new/commit/1203ccc522f36d735c9405d05fee7a6896ad9871))
+
+## [2.1.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.1.0...2.1.1) (2026-10-05)
+
+### Bug Fixes
+
+* **api:** MED-19 / corrections de la revue (production plafonnée, cache des jours sans mesure) ([91617f6](https://github.com/MyElectricalData/myelectricaldata_new/commit/91617f62de493f5e69320c30ddd84abc93b11b8c))
+* **api:** MED-19 / fin de période exclue et cache jour par jour de la puissance max ([4cd0b4d](https://github.com/MyElectricalData/myelectricaldata_new/commit/4cd0b4d7436317b63c510c21c07cf19da2f723b5))
+* **web:** MED-19 / fin de période exclue envoyée à l'API ([e2ef631](https://github.com/MyElectricalData/myelectricaldata_new/commit/e2ef6313d689b9f5eccc85df6fb25ba705f048d9))
+
+## [2.1.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.0.2...2.1.0) (2026-10-05)
+
+### Features
+
+* **export:** MED-10 / export home assistant compatible content-card-linky ([1eb9017](https://github.com/MyElectricalData/myelectricaldata_new/commit/1eb90173a14952c2225f8395feb8269a47739ef9))
+* **export:** MED-10 / module tariff partagé pour la ventilation hp/hc ([cd20d27](https://github.com/MyElectricalData/myelectricaldata_new/commit/cd20d2714600d842c113daeabdfa34fa9dbadd18)), closes [#113](https://github.com/MyElectricalData/myelectricaldata_new/issues/113)
+
+### Bug Fixes
+
+* **export:** MED-10 / correctifs de revue de l'export hp/hc ([e86212f](https://github.com/MyElectricalData/myelectricaldata_new/commit/e86212f5fa549e9c5181e823467742424d99328d)), closes [#113](https://github.com/MyElectricalData/myelectricaldata_new/issues/113)
+* **export:** MED-10 / export hp/hc vers home assistant et mqtt ([24beece](https://github.com/MyElectricalData/myelectricaldata_new/commit/24beecefa2b81dc0a699e5bc74118247c22954c6)), closes [#113](https://github.com/MyElectricalData/myelectricaldata_new/issues/113)
+* **export:** MED-10 / pas des relevés au format Data Connect 2026 dans la ventilation hp/hc ([2ec9ba6](https://github.com/MyElectricalData/myelectricaldata_new/commit/2ec9ba6373a4be4fd40ab8f8087ffc594400c65b)), closes [#113](https://github.com/MyElectricalData/myelectricaldata_new/issues/113)
+* **helm:** MED-14 / ENEDIS_API_MODE et ENEDIS_AUTHORIZE_VERSION transmis au backend ([f91cab6](https://github.com/MyElectricalData/myelectricaldata_new/commit/f91cab696cca787f39b7ab5d1253e53bc6426647))
+* **scheduler:** MED-10 / typage du résultat de l'export home assistant ([f3ce8ad](https://github.com/MyElectricalData/myelectricaldata_new/commit/f3ce8ad3e4473f540215ff28a291bab26498c0dc))
+
+## [2.0.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.0.1...2.0.2) (2026-10-04)
+
+### Bug Fixes
+
+* **api:** MED-12 / corrections de la revue de la compatibilité v5 ([842fd0d](https://github.com/MyElectricalData/myelectricaldata_new/commit/842fd0d43387da74ca1855c37d22612cfa396ce0))
+
+## [2.0.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/2.0.0...2.0.1) (2026-10-04)
+
+### Bug Fixes
+
+* **api:** MED-12 / format v5 servi aux conteneurs locaux <= 1.22.0 ([5867fe6](https://github.com/MyElectricalData/myelectricaldata_new/commit/5867fe6e6a78af55bb3b3af49ab34771cd92484d))
+* MED-14 / consentement Data Connect v2 sans code ([441880f](https://github.com/MyElectricalData/myelectricaldata_new/commit/441880f2d3fc82eb1376bc74d071276af6c2ca42))
+
+## [2.0.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.22.0...2.0.0) (2026-10-04)
+
+### ⚠ BREAKING CHANGES
+
+* **web:** le front attend une passerelle au format Data Connect 2026 ; le cache persiste des navigateurs est vide au premier chargement.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* **api:** le client local attend une passerelle au format Data Connect 2026 et rend ce format a son front ; il lit encore une passerelle v5 pendant la transition.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* **api:** les routes /enedis/* de la passerelle rendent le format Data Connect 2026 ; les clients locaux en version anterieure ne savent plus les lire.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* **api:** les methodes de mesure, contrat, adresse et client de EnedisAdapter rendent le format Data Connect 2026 au lieu du JSON v5 (meter_reading, customer.usage_points).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+### Features
+
+* **api:** MED-14 / adapter Enedis sur les API Data Connect 2026 ([2eebb6f](https://github.com/MyElectricalData/myelectricaldata_new/commit/2eebb6f752a75111ba5f9d0cf80f04a9530d2757))
+* **api:** MED-14 / compte de demo au format Data Connect 2026 ([1fdf227](https://github.com/MyElectricalData/myelectricaldata_new/commit/1fdf2277cb440a1b1827dc14a2691ce30c491a15))
+* **api:** MED-14 / configuration Data Connect 2026 (ENEDIS_API_MODE, URL authorize) ([3170dee](https://github.com/MyElectricalData/myelectricaldata_new/commit/3170dee693cd5d45caf4753c3dfd92359a721f5e))
+* **api:** MED-14 / mode client au format Data Connect 2026 ([c455cdb](https://github.com/MyElectricalData/myelectricaldata_new/commit/c455cdba3efcf7c163a7b3de25b2e777523f237a))
+* **api:** MED-14 / parseur de contrat unique et callback autorisation_id ([b6d0c56](https://github.com/MyElectricalData/myelectricaldata_new/commit/b6d0c5654a0aabad17f1d30a84e588d1099d27ed))
+* **api:** MED-14 / routers serveur au format Data Connect 2026 ([6416495](https://github.com/MyElectricalData/myelectricaldata_new/commit/6416495cf9269d89c2b3927093caa7e67a2811f6))
+* **web:** MED-14 / couche d acces aux reponses Enedis Data Connect 2026 ([38d8fcf](https://github.com/MyElectricalData/myelectricaldata_new/commit/38d8fcfda1e77af0f682595ea117626e531278c1))
+* **web:** MED-14 / front au format Enedis Data Connect 2026 ([b8ecd37](https://github.com/MyElectricalData/myelectricaldata_new/commit/b8ecd3751d36b6043199877976dde517f1acf919))
+
+### Bug Fixes
+
+* **api:** MED-14 / corrections de la revue Data Connect 2026 ([065d89d](https://github.com/MyElectricalData/myelectricaldata_new/commit/065d89db914940fadca9049b8330867a4707eb6d))
+* **web:** MED-14 / corrections de la revue Data Connect 2026 ([18c4d71](https://github.com/MyElectricalData/myelectricaldata_new/commit/18c4d7168b812644f20024b19f3003adfef8bd41))
+
+## [1.22.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.21.0...1.22.0) (2026-02-12)
+
+### Features
+
+* améliorer la gestion des offres en ajoutant la période de validité et en construisant un JSON détaillé des offres existantes ([db73162](https://github.com/MyElectricalData/myelectricaldata_new/commit/db73162170323992a6b681f768f02955e10e02b2))
+
+## [1.21.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.20.0...1.21.0) (2026-02-11)
+
+### Features
+
+* add ValidityPeriodManager component with tests and utility functions ([f61dc23](https://github.com/MyElectricalData/myelectricaldata_new/commit/f61dc23c809e7e99885ee321cd02e27d490d5a46))
+* ajouter la gestion des offres périmées dans le sélecteur d'offres et le composant PDLCard ([2b93057](https://github.com/MyElectricalData/myelectricaldata_new/commit/2b93057acaf79dd1a115dbeae4a87f0de89d1988))
+* mettre à jour la version de l'API et améliorer la gestion des offres dans le client API ([35a67dc](https://github.com/MyElectricalData/myelectricaldata_new/commit/35a67dcaa2ef90c6218bb296f70cf8f956ff1cfe))
+
+## [1.20.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.19.0...1.20.0) (2026-02-07)
+
+### Features
+
+* inclure le support des offres périmées dans le simulateur et l'affichage des sélecteurs ([ed0f2d3](https://github.com/MyElectricalData/myelectricaldata_new/commit/ed0f2d3b6d4ab34b1d19c6170318625166ec3dd6))
+
+## [1.19.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.18.4...1.19.0) (2026-02-06)
+
+### Features
+
+* ajouter le support pour le tarif EJP dans le simulateur et améliorer l'affichage des offres ([802fb16](https://github.com/MyElectricalData/myelectricaldata_new/commit/802fb16389d58f1850de68d8cfccd1b788abce8c))
+
+## [1.18.4](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.18.3...1.18.4) (2026-02-06)
+
+### Bug Fixes
+
+* supprimer la gestion des anciennes offres dans le simulateur ([b179546](https://github.com/MyElectricalData/myelectricaldata_new/commit/b179546921f6d25dcdf82cb471839deed839523b))
+
+## [1.18.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.18.2...1.18.3) (2026-02-06)
+
+### Refactoring
+
+* améliorer la gestion des offres expirées dans le simulateur et réinitialiser les modifications dans AllOffers ([f4fcefc](https://github.com/MyElectricalData/myelectricaldata_new/commit/f4fcefccdc48dc0ad29b79e9f909871136a1eb46))
+
+## [1.18.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.18.1...1.18.2) (2026-02-05)
+
+### Refactoring
+
+* supprimer l'offre UFC de la configuration des sidebars ([48c677e](https://github.com/MyElectricalData/myelectricaldata_new/commit/48c677e54106e10104ba13c150550859fe5bb44f))
+
+## [1.18.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.18.0...1.18.1) (2026-02-05)
+
+### Refactoring
+
+* Simulator component: rename showOnlyRecent to showOldOffers and update related logic; enhance container runtime detection in scripts; remove UFC Que Choisir documentation; update README for offers; improve frontend and backend watch scripts for container compatibility. ([ebd8f7e](https://github.com/MyElectricalData/myelectricaldata_new/commit/ebd8f7e47128555fc961a6dea0a5f9de9b62adfd))
+
+## [1.18.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.17.0...1.18.0) (2026-02-02)
+
+### Features
+
+* ajouter des champs pour la source de données et la date d'extraction dans le JSON des offres ([02aa60f](https://github.com/MyElectricalData/myelectricaldata_new/commit/02aa60fb0a97441dadba8d05a1cc54a20a7f2f85))
+
+## [1.17.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.16.0...1.17.0) (2026-02-02)
+
+### Features
+
+* améliorer la gestion des plages de dates pour les profils dans le simulateur ([1922ec6](https://github.com/MyElectricalData/myelectricaldata_new/commit/1922ec62eb117e1f22cfb9bde427847bd182b370))
+
+## [1.16.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.15.0...1.16.0) (2026-02-02)
+
+### Features
+
+* add valid_from date handling in contributions and offers ([473c812](https://github.com/MyElectricalData/myelectricaldata_new/commit/473c812adcc4cad47c941309c34c0533f8bded4f))
+
+## [1.15.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.14.0...1.15.0) (2026-02-02)
+
+### Features
+
+* améliorer la logique de suppression des offres avec plusieurs méthodes de recherche ([4405e22](https://github.com/MyElectricalData/myelectricaldata_new/commit/4405e222147d65a447b04e7846a0d06e85c57c6b))
+
+## [1.14.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.13.0...1.14.0) (2026-02-02)
+
+### Features
+
+* add AI mode for JSON import of offers ([5d1875c](https://github.com/MyElectricalData/myelectricaldata_new/commit/5d1875c63aae93e9298ab70e42080b86fe1ce358))
+
+### Bug Fixes
+
+* **contribute:** corriger les erreurs de build CI du mode IA ([0763519](https://github.com/MyElectricalData/myelectricaldata_new/commit/0763519dea06ff31cc9b973cfa429815c7aa909f))
+
+## [1.13.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.12.0...1.13.0) (2026-02-01)
+
+### Features
+
+* ajouter une modale de confirmation pour éviter la perte de modifications non soumises ([1531d93](https://github.com/MyElectricalData/myelectricaldata_new/commit/1531d9390cd3c45153ee9c6074a2f7864df2fbc4))
+
+## [1.12.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.11.0...1.12.0) (2026-02-01)
+
+### Features
+
+* ajouter un sélecteur de période avec intégration des préférences utilisateur dans le simulateur ([ffd725d](https://github.com/MyElectricalData/myelectricaldata_new/commit/ffd725d6fef89ea8d125cc3f19e9fc1bec0d10ba))
+
+## [1.11.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.10.0...1.11.0) (2026-02-01)
+
+### Features
+
+* add SingleDatePicker component and integrate date management in contribution forms ([fd287f9](https://github.com/MyElectricalData/myelectricaldata_new/commit/fd287f977da294513ba285511c440462383b19a2))
+* **web:** ameliorer le simulateur avec selecteur de periode et UX ([ebbd1f1](https://github.com/MyElectricalData/myelectricaldata_new/commit/ebbd1f14e3299c55637b88ed970d5b6297e9cc91))
+
+### Bug Fixes
+
+* correct typo in comments for existing secrets configuration ([57341bd](https://github.com/MyElectricalData/myelectricaldata_new/commit/57341bdfff1b3df97e8236ac55d4f1e98f78a363))
+* **web:** retirer les imports Calendar inutilises qui cassent le build ([7176945](https://github.com/MyElectricalData/myelectricaldata_new/commit/71769459f402a882bfdf76b1fc222cb09fce8cd4))
+
+## [1.10.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.9.1...1.10.0) (2026-01-29)
+
+### Features
+
+* Update various pages and components for improved functionality and user experience ([ea84072](https://github.com/MyElectricalData/myelectricaldata_new/commit/ea840720d0d0a7effd6f1c5de668a7167e5088f9))
+
+## [1.9.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.9.0...1.9.1) (2026-01-28)
+
+### Refactoring
+
+* update button styles from gradient to primary and adjust export button widths across multiple components ([3756638](https://github.com/MyElectricalData/myelectricaldata_new/commit/375663880e2faad88a6687645cc4a8eb0217af90))
+
+## [1.9.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.8.0...1.9.0) (2026-01-26)
+
+### Features
+
+* Add backend and frontend Helm chart templates with configuration ([b6d263a](https://github.com/MyElectricalData/myelectricaldata_new/commit/b6d263a9c544d41434e2653bb1ab03198e998ce0))
+* add consumption euro page with detailed features and implementation ([2902470](https://github.com/MyElectricalData/myelectricaldata_new/commit/290247055268633bbfdf438c4c7399dad8be0ad8))
+* Add new pricing calculators for various offers ([72e47ad](https://github.com/MyElectricalData/myelectricaldata_new/commit/72e47ad284218550f18c29c37ed997d2dc12831a))
+* mettre à jour le package valkey à la version 0.13.0 ([2bcfe80](https://github.com/MyElectricalData/myelectricaldata_new/commit/2bcfe80e4a641680a9665857c361028360bdcb65))
+* mise à jour de la version du chart et ajout de la variable d'environnement SERVER_MODE pour le déploiement ([829025e](https://github.com/MyElectricalData/myelectricaldata_new/commit/829025e4ea32fbc3544e8e852747672d199b8abb))
+* mise à jour des configurations mypy et ESLint, amélioration de la gestion des erreurs de token et refactorisation des appels d'API ([431145e](https://github.com/MyElectricalData/myelectricaldata_new/commit/431145e5e05362228ce747df8f214a1bcfc0262c))
+* mise à jour des fichiers de configuration et des instructions Docker pour le mode client ([9dd2bc7](https://github.com/MyElectricalData/myelectricaldata_new/commit/9dd2bc7f39846affc20e6b8895d08403a90d4c16))
+* refactor global environment declaration for runtime configuration in vite-env.d.ts ([2cb1870](https://github.com/MyElectricalData/myelectricaldata_new/commit/2cb1870b39d40078ef347aa49645d69c5fe00657))
+* **web:** support runtime VITE_SERVER_MODE via env.js ([811ec6b](https://github.com/MyElectricalData/myelectricaldata_new/commit/811ec6b6537a5bc33a354b6bb076ca87797d52d1))
+
+## [1.9.0-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.8.0...1.9.0-dev.1) (2026-01-26)
+
+### Features
+
+* Add backend and frontend Helm chart templates with configuration ([b6d263a](https://github.com/MyElectricalData/myelectricaldata_new/commit/b6d263a9c544d41434e2653bb1ab03198e998ce0))
+* add consumption euro page with detailed features and implementation ([2902470](https://github.com/MyElectricalData/myelectricaldata_new/commit/290247055268633bbfdf438c4c7399dad8be0ad8))
+* Add new pricing calculators for various offers ([72e47ad](https://github.com/MyElectricalData/myelectricaldata_new/commit/72e47ad284218550f18c29c37ed997d2dc12831a))
+* mettre à jour le package valkey à la version 0.13.0 ([2bcfe80](https://github.com/MyElectricalData/myelectricaldata_new/commit/2bcfe80e4a641680a9665857c361028360bdcb65))
+* mise à jour des configurations mypy et ESLint, amélioration de la gestion des erreurs de token et refactorisation des appels d'API ([431145e](https://github.com/MyElectricalData/myelectricaldata_new/commit/431145e5e05362228ce747df8f214a1bcfc0262c))
+* mise à jour des fichiers de configuration et des instructions Docker pour le mode client ([9dd2bc7](https://github.com/MyElectricalData/myelectricaldata_new/commit/9dd2bc7f39846affc20e6b8895d08403a90d4c16))
+
+## [1.8.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.7.0...1.8.0) (2026-01-11)
+
+### Features
+
+* **simulator:** amelioration export PDF et offre de reference ([b872ed0](https://github.com/MyElectricalData/myelectricaldata_new/commit/b872ed02ce0dce0997ad7694110b430b411b02a0))
+
+### Bug Fixes
+
+* add missing useAllPdls hook ([85e31d6](https://github.com/MyElectricalData/myelectricaldata_new/commit/85e31d6f62b045224776c0a9cc928817ecd88c33))
+
+## [1.8.0-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.7.0...1.8.0-dev.1) (2026-01-10)
+
+### Features
+
+* **simulator:** amelioration export PDF et offre de reference ([b872ed0](https://github.com/MyElectricalData/myelectricaldata_new/commit/b872ed02ce0dce0997ad7694110b430b411b02a0))
+
+### Bug Fixes
+
+* add missing useAllPdls hook ([85e31d6](https://github.com/MyElectricalData/myelectricaldata_new/commit/85e31d6f62b045224776c0a9cc928817ecd88c33))
+
+## [1.7.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.6.0...1.7.0) (2026-01-02)
+
+### Features
+
+* **simulator:** highlight current offer and calculate gap relative to it ([4fc8569](https://github.com/MyElectricalData/myelectricaldata_new/commit/4fc856913e0a7fb470bdea47291b305e36fea617))
+
+## [1.7.0-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.6.0...1.7.0-dev.1) (2026-01-02)
+
+### Features
+
+* **simulator:** highlight current offer and calculate gap relative to it ([4fc8569](https://github.com/MyElectricalData/myelectricaldata_new/commit/4fc856913e0a7fb470bdea47291b305e36fea617))
+
+## [1.6.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.5.0...1.6.0) (2025-12-22)
+
+### Features
+
+* **roles:** add persistent default roles and CRUD operations ([9c56c38](https://github.com/MyElectricalData/myelectricaldata_new/commit/9c56c386701450451e4af7a353ffc7477511ac9e))
+* **ui:** display frontend and backend versions in admin menu ([350971d](https://github.com/MyElectricalData/myelectricaldata_new/commit/350971d06ecff945a281ad1c53078ae25357ff6b))
+* **web:** unify notification system with custom Zustand toast ([71825f0](https://github.com/MyElectricalData/myelectricaldata_new/commit/71825f044400304767046d41382a73895e8e2ac3))
+
+### Bug Fixes
+
+* **api:** add type annotation to fix mypy error in version.py ([c09d769](https://github.com/MyElectricalData/myelectricaldata_new/commit/c09d7699e34d8a391d09e6ae222d5f1dbb15b01e))
+
+## [1.6.0-dev.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.6.0-dev.1...1.6.0-dev.2) (2025-12-22)
+
+### Features
+
+* **ui:** display frontend and backend versions in admin menu ([350971d](https://github.com/MyElectricalData/myelectricaldata_new/commit/350971d06ecff945a281ad1c53078ae25357ff6b))
+
+### Bug Fixes
+
+* **api:** add type annotation to fix mypy error in version.py ([c09d769](https://github.com/MyElectricalData/myelectricaldata_new/commit/c09d7699e34d8a391d09e6ae222d5f1dbb15b01e))
+
+## [1.6.0-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.5.0...1.6.0-dev.1) (2025-12-21)
+
+### Features
+
+* **roles:** add persistent default roles and CRUD operations ([9c56c38](https://github.com/MyElectricalData/myelectricaldata_new/commit/9c56c386701450451e4af7a353ffc7477511ac9e))
+* **web:** unify notification system with custom Zustand toast ([71825f0](https://github.com/MyElectricalData/myelectricaldata_new/commit/71825f044400304767046d41382a73895e8e2ac3))
+
+## [1.5.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.4.1...1.5.0) (2025-12-21)
+
+### Features
+
+* **helm:** add Slack notification configuration ([e1570ad](https://github.com/MyElectricalData/myelectricaldata_new/commit/e1570ad296c8472a492fa1fc389948ddb306bde7))
+
+### Bug Fixes
+
+* **api:** disable redirect_slashes to fix Vite proxy routing ([7fbb6e0](https://github.com/MyElectricalData/myelectricaldata_new/commit/7fbb6e07812af81d3874385c0b03f60b69431df3))
+* **auth:** preserve query params in OAuth callback redirect ([c0b51c0](https://github.com/MyElectricalData/myelectricaldata_new/commit/c0b51c02a6e083c141afde7fad00e3f72d899fb5))
+
+## [1.5.0-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.4.1...1.5.0-dev.1) (2025-12-21)
+
+### Features
+
+* **helm:** add Slack notification configuration ([e1570ad](https://github.com/MyElectricalData/myelectricaldata_new/commit/e1570ad296c8472a492fa1fc389948ddb306bde7))
+
+### Bug Fixes
+
+* **api:** disable redirect_slashes to fix Vite proxy routing ([7fbb6e0](https://github.com/MyElectricalData/myelectricaldata_new/commit/7fbb6e07812af81d3874385c0b03f60b69431df3))
+* **auth:** preserve query params in OAuth callback redirect ([c0b51c0](https://github.com/MyElectricalData/myelectricaldata_new/commit/c0b51c02a6e083c141afde7fad00e3f72d899fb5))
+
+## [1.4.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.4.0...1.4.1) (2025-12-21)
+
+### Bug Fixes
+
+* address Copilot code review feedback ([57f4da5](https://github.com/MyElectricalData/myelectricaldata_new/commit/57f4da598a23030b236fe9b0e18fcfd57031c183))
+* **auth:** resolve login bootloop after httpOnly cookie migration ([eb6eff7](https://github.com/MyElectricalData/myelectricaldata_new/commit/eb6eff72c431bea97fcca0fa6a443023b1de44b5))
+* normalize API base URL to prevent double slashes ([1edeb1d](https://github.com/MyElectricalData/myelectricaldata_new/commit/1edeb1d0ddac287242348d542c16dc7c50f7e954))
+
+## [1.4.1-dev.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.4.1-dev.2...1.4.1-dev.3) (2025-12-21)
+
+### Bug Fixes
+
+* normalize API base URL to prevent double slashes ([1edeb1d](https://github.com/MyElectricalData/myelectricaldata_new/commit/1edeb1d0ddac287242348d542c16dc7c50f7e954))
+
+## [1.4.1-dev.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.4.1-dev.1...1.4.1-dev.2) (2025-12-21)
+
+### Bug Fixes
+
+* address Copilot code review feedback ([57f4da5](https://github.com/MyElectricalData/myelectricaldata_new/commit/57f4da598a23030b236fe9b0e18fcfd57031c183))
+
+## [1.4.1-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.4.0...1.4.1-dev.1) (2025-12-21)
+
+### Bug Fixes
+
+* **auth:** resolve login bootloop after httpOnly cookie migration ([eb6eff7](https://github.com/MyElectricalData/myelectricaldata_new/commit/eb6eff72c431bea97fcca0fa6a443023b1de44b5))
+
+## [1.4.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.3.0...1.4.0) (2025-12-20)
+
+### Features
+
+* add admin data sharing for PDL debugging ([cfb32b8](https://github.com/MyElectricalData/myelectricaldata_new/commit/cfb32b83ddb435c9c792aec031ead2ad2ae054ab))
+
+### Bug Fixes
+
+* address Copilot review suggestions ([f78115a](https://github.com/MyElectricalData/myelectricaldata_new/commit/f78115a8dbed44f5a03fd410f8be5da01b2554db))
+* **api:** correct type annotation for cached_data in admin router ([9b383f1](https://github.com/MyElectricalData/myelectricaldata_new/commit/9b383f13dade4ea6332254165e075837c17fd26b))
+
+## [1.4.0-dev.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.4.0-dev.1...1.4.0-dev.2) (2025-12-20)
+
+### Bug Fixes
+
+* address Copilot review suggestions ([f78115a](https://github.com/MyElectricalData/myelectricaldata_new/commit/f78115a8dbed44f5a03fd410f8be5da01b2554db))
+
+## [1.4.0-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.3.0...1.4.0-dev.1) (2025-12-20)
+
+### Features
+
+* add admin data sharing for PDL debugging ([cfb32b8](https://github.com/MyElectricalData/myelectricaldata_new/commit/cfb32b83ddb435c9c792aec031ead2ad2ae054ab))
+
+### Bug Fixes
+
+* **api:** correct type annotation for cached_data in admin router ([9b383f1](https://github.com/MyElectricalData/myelectricaldata_new/commit/9b383f13dade4ea6332254165e075837c17fd26b))
+
+## [1.3.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.2.0...1.3.0) (2025-12-20)
+
+### Features
+
+* **api:** add Slack notifications for new contributions ([4a87243](https://github.com/MyElectricalData/myelectricaldata_new/commit/4a872435d5c019122ed32d9df031583af17d7300))
+* **simulator:** add PDF export per offer and calculation explanations ([bdfa4aa](https://github.com/MyElectricalData/myelectricaldata_new/commit/bdfa4aa5ba3a2400af4fc083b4cc38b74c0032dc))
+* **workflow:** update sync process to trigger on successful Release workflow ([a2d039b](https://github.com/MyElectricalData/myelectricaldata_new/commit/a2d039b3d552655959c0b7a0ff68a4ad92779b26))
+
+### Bug Fixes
+
+* **api:** fix type annotations in SlackService ([bb055e9](https://github.com/MyElectricalData/myelectricaldata_new/commit/bb055e9296a3426c68a0bbd2dbff0e4383209141))
+* **ci:** move sync-develop into Release workflow ([74e3240](https://github.com/MyElectricalData/myelectricaldata_new/commit/74e3240fdd84e4cb5b4bc10894396784408c1800))
+* **web:** resolve race condition in OfferSelector initial load ([d1fe1db](https://github.com/MyElectricalData/myelectricaldata_new/commit/d1fe1db96fcd460589f4459706bee0c28c042370))
+
+### Refactoring
+
+* **web:** consolidate info blocks in Simulator page ([1c4d5d5](https://github.com/MyElectricalData/myelectricaldata_new/commit/1c4d5d59e5750ce1279300274811c5f664e93ac0))
+
+## [1.3.0-dev.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.3.0-dev.1...1.3.0-dev.2) (2025-12-20)
+
+### Bug Fixes
+
+* **ci:** move sync-develop into Release workflow ([74e3240](https://github.com/MyElectricalData/myelectricaldata_new/commit/74e3240fdd84e4cb5b4bc10894396784408c1800))
+* **web:** resolve race condition in OfferSelector initial load ([d1fe1db](https://github.com/MyElectricalData/myelectricaldata_new/commit/d1fe1db96fcd460589f4459706bee0c28c042370))
+
+## [1.3.0-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.2.0...1.3.0-dev.1) (2025-12-20)
+
+### Features
+
+* **api:** add Slack notifications for new contributions ([4a87243](https://github.com/MyElectricalData/myelectricaldata_new/commit/4a872435d5c019122ed32d9df031583af17d7300))
+* **simulator:** add PDF export per offer and calculation explanations ([bdfa4aa](https://github.com/MyElectricalData/myelectricaldata_new/commit/bdfa4aa5ba3a2400af4fc083b4cc38b74c0032dc))
+* **workflow:** update sync process to trigger on successful Release workflow ([a2d039b](https://github.com/MyElectricalData/myelectricaldata_new/commit/a2d039b3d552655959c0b7a0ff68a4ad92779b26))
+
+### Bug Fixes
+
+* **api:** fix type annotations in SlackService ([bb055e9](https://github.com/MyElectricalData/myelectricaldata_new/commit/bb055e9296a3426c68a0bbd2dbff0e4383209141))
+
+### Refactoring
+
+* **web:** consolidate info blocks in Simulator page ([1c4d5d5](https://github.com/MyElectricalData/myelectricaldata_new/commit/1c4d5d59e5750ce1279300274811c5f664e93ac0))
+
+## [1.2.1-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.2.0...1.2.1-dev.1) (2025-12-20)
+
+### Features
+
+* **api:** add Slack notifications for new contributions ([4a87243](https://github.com/MyElectricalData/myelectricaldata_new/commit/4a872435d5c019122ed32d9df031583af17d7300))
+* **simulator:** add PDF export per offer and calculation explanations ([bdfa4aa](https://github.com/MyElectricalData/myelectricaldata_new/commit/bdfa4aa5ba3a2400af4fc083b4cc38b74c0032dc))
+* **workflow:** update sync process to trigger on successful Release workflow ([a2d039b](https://github.com/MyElectricalData/myelectricaldata_new/commit/a2d039b3d552655959c0b7a0ff68a4ad92779b26))
+
+### Bug Fixes
+
+* **api:** fix type annotations in SlackService ([bb055e9](https://github.com/MyElectricalData/myelectricaldata_new/commit/bb055e9296a3426c68a0bbd2dbff0e4383209141))
+
+### Refactoring
+
+* **web:** consolidate info blocks in Simulator page ([1c4d5d5](https://github.com/MyElectricalData/myelectricaldata_new/commit/1c4d5d59e5750ce1279300274811c5f664e93ac0))
+
+## [1.2.0](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.1.0...1.2.0) (2025-12-20)
+
+### Features
+
+* **ci:** add pre-commit hooks for linting ([c1614a9](https://github.com/MyElectricalData/myelectricaldata_new/commit/c1614a9e813a62328ed20eea777ea47b62843f45))
+* **ci:** separate CI/CD pipelines for apps and Helm chart ([6480760](https://github.com/MyElectricalData/myelectricaldata_new/commit/64807609ad5f7dc2c8c14701e569d67e6fe6573d))
+* **helm:** migrate from Redis to Valkey ([5dd2ada](https://github.com/MyElectricalData/myelectricaldata_new/commit/5dd2adae748dd4a7e5fa6d2185162c7734823704))
+* **web:** add JSON download button for API credentials ([ed5bc85](https://github.com/MyElectricalData/myelectricaldata_new/commit/ed5bc85d70b080793dd3c9ea0a09f8eed9765a3d))
+* **web:** mask client_secret and update warning message ([8824238](https://github.com/MyElectricalData/myelectricaldata_new/commit/8824238120167c9fd5ec17cc9a423e70f3e8f652))
+
+### Bug Fixes
+
+* **api:** remove unused imports ([6da4bf0](https://github.com/MyElectricalData/myelectricaldata_new/commit/6da4bf0955de2b360fea0cb3f660b74cf25c0df0))
+* **api:** resolve all 204 mypy type errors ([3e45d5b](https://github.com/MyElectricalData/myelectricaldata_new/commit/3e45d5b8e38c663216ddcc69dacad6035a7f1d20))
+* **api:** resolve all ruff linting errors ([d3366b3](https://github.com/MyElectricalData/myelectricaldata_new/commit/d3366b38bf1ece18179c9ad1c8ccdfa9899abde6))
+* **ci:** add extra_plugins for semantic-release action ([5a1561f](https://github.com/MyElectricalData/myelectricaldata_new/commit/5a1561f2e7fc4e2b1e576fd3163a44cccb716ba4))
+* **ci:** add mypy to dependency-groups for CI type checking ([717f99d](https://github.com/MyElectricalData/myelectricaldata_new/commit/717f99d1aaf1634780d5c8d80b1c8cbefcec9984))
+* **ci:** disable ARM64 build by default to speed up CI ([3b3e6cb](https://github.com/MyElectricalData/myelectricaldata_new/commit/3b3e6cbc327074f432614651ea1220c0655a54b1))
+* **ci:** remove 'v' prefix from helm tags ([8f2557e](https://github.com/MyElectricalData/myelectricaldata_new/commit/8f2557e4d2816f668e4c24211d61e2d9ca73e73c))
+* **ci:** trigger release only on apps changes ([dfd98af](https://github.com/MyElectricalData/myelectricaldata_new/commit/dfd98afaba9f3602e7827b84a52b392003852f7b))
+* **ci:** use config swap instead of extends for helm release ([9eee893](https://github.com/MyElectricalData/myelectricaldata_new/commit/9eee893fce951e853915f204810f045796a46467))
+* **ci:** use helm/vX.X.X tags without GitHub releases ([9ab83ed](https://github.com/MyElectricalData/myelectricaldata_new/commit/9ab83eda8a0da3dcfd0d12a6af94b51f9ddab510))
+* **ci:** use semantic-release action for proper GitHub outputs ([4c5ead6](https://github.com/MyElectricalData/myelectricaldata_new/commit/4c5ead6f34f38f9ade6530a6e6d05e420c31b70d))
+* **helm:** correct postgres/valkey condition and configmap references ([61087da](https://github.com/MyElectricalData/myelectricaldata_new/commit/61087daf59425a7fe0d7ef7f928c6dc98cadc5b7))
+* **valkey:** update existingSecretKey to existingSecretPasswordKey in values.yaml and helpers.tpl ([9597eb4](https://github.com/MyElectricalData/myelectricaldata_new/commit/9597eb4e65947f6a18e6bdeb95f85b78126204cd))
+* **web:** add defensive type checks for offpeak_hours parsing ([a82441f](https://github.com/MyElectricalData/myelectricaldata_new/commit/a82441f5b5374bef197302cf16df4bbd3485f74d))
+* **web:** handle nested arrays in offpeak_hours parsing ([609661b](https://github.com/MyElectricalData/myelectricaldata_new/commit/609661bdcd45913e37224b238264181a68594caf))
+* **web:** make login button full width on signup success ([07786f8](https://github.com/MyElectricalData/myelectricaldata_new/commit/07786f87493d7a508558fe529621f37cf45cdb5b))
+* **web:** sync OfferSelector state on page navigation ([2ec0cf1](https://github.com/MyElectricalData/myelectricaldata_new/commit/2ec0cf13ec462efa2e57a75d9f871a87f9d13ff0))
+
+## [1.2.0-dev.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.2.0-dev.2...1.2.0-dev.3) (2025-12-20)
+
+### Bug Fixes
+
+* **ci:** disable ARM64 build by default to speed up CI ([3b3e6cb](https://github.com/MyElectricalData/myelectricaldata_new/commit/3b3e6cbc327074f432614651ea1220c0655a54b1))
+* **web:** add defensive type checks for offpeak_hours parsing ([a82441f](https://github.com/MyElectricalData/myelectricaldata_new/commit/a82441f5b5374bef197302cf16df4bbd3485f74d))
+
+## [1.2.0-dev.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.2.0-dev.1...1.2.0-dev.2) (2025-12-19)
+
+### Features
+
+* **web:** mask client_secret and update warning message ([8824238](https://github.com/MyElectricalData/myelectricaldata_new/commit/8824238120167c9fd5ec17cc9a423e70f3e8f652))
+
+## [1.2.0-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.1.0...1.2.0-dev.1) (2025-12-19)
+
+### Features
+
+* **ci:** add pre-commit hooks for linting ([c1614a9](https://github.com/MyElectricalData/myelectricaldata_new/commit/c1614a9e813a62328ed20eea777ea47b62843f45))
+* **ci:** separate CI/CD pipelines for apps and Helm chart ([6480760](https://github.com/MyElectricalData/myelectricaldata_new/commit/64807609ad5f7dc2c8c14701e569d67e6fe6573d))
+* **helm:** migrate from Redis to Valkey ([5dd2ada](https://github.com/MyElectricalData/myelectricaldata_new/commit/5dd2adae748dd4a7e5fa6d2185162c7734823704))
+* **web:** add JSON download button for API credentials ([ed5bc85](https://github.com/MyElectricalData/myelectricaldata_new/commit/ed5bc85d70b080793dd3c9ea0a09f8eed9765a3d))
+
+### Bug Fixes
+
+* **api:** remove unused imports ([6da4bf0](https://github.com/MyElectricalData/myelectricaldata_new/commit/6da4bf0955de2b360fea0cb3f660b74cf25c0df0))
+* **api:** resolve all 204 mypy type errors ([3e45d5b](https://github.com/MyElectricalData/myelectricaldata_new/commit/3e45d5b8e38c663216ddcc69dacad6035a7f1d20))
+* **api:** resolve all ruff linting errors ([d3366b3](https://github.com/MyElectricalData/myelectricaldata_new/commit/d3366b38bf1ece18179c9ad1c8ccdfa9899abde6))
+* **ci:** add extra_plugins for semantic-release action ([5a1561f](https://github.com/MyElectricalData/myelectricaldata_new/commit/5a1561f2e7fc4e2b1e576fd3163a44cccb716ba4))
+* **ci:** add mypy to dependency-groups for CI type checking ([717f99d](https://github.com/MyElectricalData/myelectricaldata_new/commit/717f99d1aaf1634780d5c8d80b1c8cbefcec9984))
+* **ci:** remove 'v' prefix from helm tags ([8f2557e](https://github.com/MyElectricalData/myelectricaldata_new/commit/8f2557e4d2816f668e4c24211d61e2d9ca73e73c))
+* **ci:** trigger release only on apps changes ([dfd98af](https://github.com/MyElectricalData/myelectricaldata_new/commit/dfd98afaba9f3602e7827b84a52b392003852f7b))
+* **ci:** use config swap instead of extends for helm release ([9eee893](https://github.com/MyElectricalData/myelectricaldata_new/commit/9eee893fce951e853915f204810f045796a46467))
+* **ci:** use helm/vX.X.X tags without GitHub releases ([9ab83ed](https://github.com/MyElectricalData/myelectricaldata_new/commit/9ab83eda8a0da3dcfd0d12a6af94b51f9ddab510))
+* **ci:** use semantic-release action for proper GitHub outputs ([4c5ead6](https://github.com/MyElectricalData/myelectricaldata_new/commit/4c5ead6f34f38f9ade6530a6e6d05e420c31b70d))
+* **helm:** correct postgres/valkey condition and configmap references ([61087da](https://github.com/MyElectricalData/myelectricaldata_new/commit/61087daf59425a7fe0d7ef7f928c6dc98cadc5b7))
+* **valkey:** update existingSecretKey to existingSecretPasswordKey in values.yaml and helpers.tpl ([9597eb4](https://github.com/MyElectricalData/myelectricaldata_new/commit/9597eb4e65947f6a18e6bdeb95f85b78126204cd))
+* **web:** handle nested arrays in offpeak_hours parsing ([609661b](https://github.com/MyElectricalData/myelectricaldata_new/commit/609661bdcd45913e37224b238264181a68594caf))
+* **web:** make login button full width on signup success ([07786f8](https://github.com/MyElectricalData/myelectricaldata_new/commit/07786f87493d7a508558fe529621f37cf45cdb5b))
+* **web:** sync OfferSelector state on page navigation ([2ec0cf1](https://github.com/MyElectricalData/myelectricaldata_new/commit/2ec0cf13ec462efa2e57a75d9f871a87f9d13ff0))
+
+## [1.1.0-dev.7](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.1.0-dev.6...1.1.0-dev.7) (2025-12-19)
+
+### Bug Fixes
+
+* **web:** sync OfferSelector state on page navigation ([2ec0cf1](https://github.com/MyElectricalData/myelectricaldata_new/commit/2ec0cf13ec462efa2e57a75d9f871a87f9d13ff0))
+
+## [1.1.0-dev.6](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.1.0-dev.5...1.1.0-dev.6) (2025-12-18)
+
+### Bug Fixes
+
+* **ci:** remove 'v' prefix from helm tags ([8f2557e](https://github.com/MyElectricalData/myelectricaldata_new/commit/8f2557e4d2816f668e4c24211d61e2d9ca73e73c))
+* **ci:** trigger release only on apps changes ([dfd98af](https://github.com/MyElectricalData/myelectricaldata_new/commit/dfd98afaba9f3602e7827b84a52b392003852f7b))
+* **ci:** use config swap instead of extends for helm release ([9eee893](https://github.com/MyElectricalData/myelectricaldata_new/commit/9eee893fce951e853915f204810f045796a46467))
+* **ci:** use helm/vX.X.X tags without GitHub releases ([9ab83ed](https://github.com/MyElectricalData/myelectricaldata_new/commit/9ab83eda8a0da3dcfd0d12a6af94b51f9ddab510))
+* **valkey:** update existingSecretKey to existingSecretPasswordKey in values.yaml and helpers.tpl ([9597eb4](https://github.com/MyElectricalData/myelectricaldata_new/commit/9597eb4e65947f6a18e6bdeb95f85b78126204cd))
+* **web:** handle nested arrays in offpeak_hours parsing ([609661b](https://github.com/MyElectricalData/myelectricaldata_new/commit/609661bdcd45913e37224b238264181a68594caf))
+
+## [1.1.0-dev.5](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.1.0-dev.4...1.1.0-dev.5) (2025-12-18)
+
+### Features
+
+* **ci:** separate CI/CD pipelines for apps and Helm chart ([6480760](https://github.com/MyElectricalData/myelectricaldata_new/commit/64807609ad5f7dc2c8c14701e569d67e6fe6573d))
+
+## [1.1.0-dev.4](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.1.0-dev.3...1.1.0-dev.4) (2025-12-18)
+
+### Features
+
+* **helm:** migrate from Redis to Valkey ([5dd2ada](https://github.com/MyElectricalData/myelectricaldata_new/commit/5dd2adae748dd4a7e5fa6d2185162c7734823704))
+
+## [1.1.0-dev.3](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.1.0-dev.2...1.1.0-dev.3) (2025-12-18)
+
+### Bug Fixes
+
+* **helm:** correct postgres/valkey condition and configmap references ([61087da](https://github.com/MyElectricalData/myelectricaldata_new/commit/61087daf59425a7fe0d7ef7f928c6dc98cadc5b7))
+
+## [1.1.0-dev.2](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.1.0-dev.1...1.1.0-dev.2) (2025-12-14)
+
+### Bug Fixes
+
+* **ci:** add extra_plugins for semantic-release action ([5a1561f](https://github.com/MyElectricalData/myelectricaldata_new/commit/5a1561f2e7fc4e2b1e576fd3163a44cccb716ba4))
+* **ci:** use semantic-release action for proper GitHub outputs ([4c5ead6](https://github.com/MyElectricalData/myelectricaldata_new/commit/4c5ead6f34f38f9ade6530a6e6d05e420c31b70d))
+
+## [1.1.0-dev.1](https://github.com/MyElectricalData/myelectricaldata_new/compare/1.0.0...1.1.0-dev.1) (2025-12-14)
+
+### Features
+
+* **ci:** add build validation before semantic-release ([f261fe7](https://github.com/MyElectricalData/myelectricaldata_new/commit/f261fe7faee82629eeb519ea6314fdab8fe322df))
+* **ci:** add pre-commit hooks for linting ([c1614a9](https://github.com/MyElectricalData/myelectricaldata_new/commit/c1614a9e813a62328ed20eea777ea47b62843f45))
+
+### Bug Fixes
+
+* **api:** remove unused imports ([6da4bf0](https://github.com/MyElectricalData/myelectricaldata_new/commit/6da4bf0955de2b360fea0cb3f660b74cf25c0df0))
+* **api:** resolve all 204 mypy type errors ([3e45d5b](https://github.com/MyElectricalData/myelectricaldata_new/commit/3e45d5b8e38c663216ddcc69dacad6035a7f1d20))
+* **api:** resolve all ruff linting errors ([d3366b3](https://github.com/MyElectricalData/myelectricaldata_new/commit/d3366b38bf1ece18179c9ad1c8ccdfa9899abde6))
+* **ci:** add mypy to dependency-groups for CI type checking ([717f99d](https://github.com/MyElectricalData/myelectricaldata_new/commit/717f99d1aaf1634780d5c8d80b1c8cbefcec9984))
+
+## 1.0.0 (2025-12-13)
+
+### Features
+
+* add /copilot slash command for automatic Copilot review fixes ([#70](https://github.com/MyElectricalData/myelectricaldata_new/issues/70)) ([26446cd](https://github.com/MyElectricalData/myelectricaldata_new/commit/26446cde5ee649d3cc3b049242d6a81f8a45ba44))
+* Add API documentation page with Swagger UI integration and custom theming ([42c57b3](https://github.com/MyElectricalData/myelectricaldata_new/commit/42c57b33fbe9e3ba5387c68d62b051ada4ec52d5))
+* Add comprehensive design guidelines for Dark Mode and Responsive Design ([65e733d](https://github.com/MyElectricalData/myelectricaldata_new/commit/65e733d6911f4db499e498098e49000212a34425))
+* Add comprehensive documentation for landing page, admin panel, authentication, database setup, development mode, Docker configuration, and data comparison script ([d971f43](https://github.com/MyElectricalData/myelectricaldata_new/commit/d971f43421d44dddcbf5c2c9a10d56cb7da18552))
+* Add comprehensive documentation for various application pages including admin, API, consumption, contribute, dashboard, ecoWatt, FAQ, production, settings, signup, simulator, and tempo ([0e0eed4](https://github.com/MyElectricalData/myelectricaldata_new/commit/0e0eed4042f2198c9498654d4e4a4b97deb8c468))
+* Add custom logger utility with debug mode support ([94e43f4](https://github.com/MyElectricalData/myelectricaldata_new/commit/94e43f4d3c2ec924d78fa101a10c63b57ecc0182))
+* add date utilities and demo data generation ([446cfc0](https://github.com/MyElectricalData/myelectricaldata_new/commit/446cfc020e3af2bcf758a1ecf041768f6681ad0f))
+* add demo mode restrictions and UI improvements for settings and simulator ([fcc1ecf](https://github.com/MyElectricalData/myelectricaldata_new/commit/fcc1ecfacde9a19611a7870874b8cdf70c7a0a26))
+* add Docusaurus documentation site and UX improvements ([587baf3](https://github.com/MyElectricalData/myelectricaldata_new/commit/587baf3b24fe44b67703fa1797a9da64b9f075c5))
+* Add EcoWatt page for real-time electricity network monitoring and statistics ([eb641a4](https://github.com/MyElectricalData/myelectricaldata_new/commit/eb641a493f3d37db6c82c2b9e3aa64b3901c57fb))
+* Add integration documentation for Home Assistant, Jeedom, MQTT, and VictoriaMetrics ([84c6844](https://github.com/MyElectricalData/myelectricaldata_new/commit/84c6844658e9c6a41d8f90c367f09170bacbf8d1))
+* add new animated landing page (v2) with enhanced visuals and interactivity ([b7d66fd](https://github.com/MyElectricalData/myelectricaldata_new/commit/b7d66fd7101868ea8f4ceb7314b50f8651d526ad))
+* Add offer_url to energy offers and update scrapers ([049472c](https://github.com/MyElectricalData/myelectricaldata_new/commit/049472ca7cbbe23ec17d5345041d2b38ab6f3bcf))
+* Add Onboarding Tour component for guided user experience ([a29c1f0](https://github.com/MyElectricalData/myelectricaldata_new/commit/a29c1f02b54bb4c7907339fbc1f7a1f9deb85035))
+* Add padding to various pages and enhance headers with icons for better UI consistency ([133bbd5](https://github.com/MyElectricalData/myelectricaldata_new/commit/133bbd5cd577f5a2b9082dfbbfb210dda0c57116))
+* Add RTE Tempo API integration with caching and frontend components ([974f801](https://github.com/MyElectricalData/myelectricaldata_new/commit/974f801461a679e132bfe3b3bd3ea39f8aa762a1))
+* Add testing rules documentation and coverage objectives ([d43ea7e](https://github.com/MyElectricalData/myelectricaldata_new/commit/d43ea7e6837818586d156c3bb9bfc2cba280ba01))
+* add unified PDL selector header to Dashboard, Tempo, Ecowatt, and Contribute pages ([39041db](https://github.com/MyElectricalData/myelectricaldata_new/commit/39041dbd98d510f9ad97692753000f70f965bea4))
+* **admin-offers:** détection dynamique des scrapers disponibles ([d561b40](https://github.com/MyElectricalData/myelectricaldata_new/commit/d561b409185f1a9a7eeaff0eee995e7ebbedefd1))
+* **Admin:** ajouter des fonctionnalités de gestion des utilisateurs, y compris la création, la suppression, la réinitialisation de mot de passe et l'affichage des statistiques des utilisateurs ([be5f4c6](https://github.com/MyElectricalData/myelectricaldata_new/commit/be5f4c62073e4a5570ffab0adee20029df0bdd1f))
+* **AdminOffers:** mettre à jour les offres d'ALPIQ avec de nouvelles descriptions ([199d90f](https://github.com/MyElectricalData/myelectricaldata_new/commit/199d90fe1df11c533e2248932f835ae4e1234cf0))
+* Ajouter API endpoints et migrations pour le système de fournisseurs d'énergie ([423b956](https://github.com/MyElectricalData/myelectricaldata_new/commit/423b9564dc8a634ab08d32a1b5e7ec7b64d305e2))
+* Ajouter des sections sur les filtres et le tri dans le guide de design pour améliorer l'expérience utilisateur ([04ee4e0](https://github.com/MyElectricalData/myelectricaldata_new/commit/04ee4e0d97c6f094b6ace5698fd8d78694dc71b5))
+* ajouter init containers pour gérer l'ordre de démarrage ([84c2a37](https://github.com/MyElectricalData/myelectricaldata_new/commit/84c2a3731e49884dc0bbc2355b67d5a48ae35e78))
+* ajouter injection runtime des variables d'env frontend et config Enedis ([56818e0](https://github.com/MyElectricalData/myelectricaldata_new/commit/56818e03cd5f78fd723939933836e250dfeeea9e))
+* Ajouter la fonctionnalité de liaison entre PDL de consommation et PDL de production pour des graphiques combinés ([b2e5794](https://github.com/MyElectricalData/myelectricaldata_new/commit/b2e5794a6becbade46284077ab76041fcce168ab))
+* Ajouter la gestion des plages horaires creuses avec options d'incrémentation et de décrémentation ([c6c7ae0](https://github.com/MyElectricalData/myelectricaldata_new/commit/c6c7ae0c78e285bd5343eae06f3e765f3df8e270))
+* ajouter la gestion des secrets et des configurations d'application dans Helm ([11ac8f4](https://github.com/MyElectricalData/myelectricaldata_new/commit/11ac8f4513e44e4833df502b2885c8d8e64a1ab1))
+* Ajouter un guide de design complet pour MyElectricalData ([be360a0](https://github.com/MyElectricalData/myelectricaldata_new/commit/be360a03eb09a55aa5e313d72668df79197a09e4))
+* ajouter workflow GitHub Actions pour builds Docker multi-arch ([c096b8d](https://github.com/MyElectricalData/myelectricaldata_new/commit/c096b8de6987c228969d109165154ac27747fb0d))
+* Améliorer l'interface AdminLogs et optimiser le stockage des logs dans Redis ([4b8420c](https://github.com/MyElectricalData/myelectricaldata_new/commit/4b8420cce6da61171f7675b41c089187a2979b29))
+* Améliorer l'interface utilisateur des composants de consommation avec des styles réactifs et des boutons d'exportation ([2d8dfec](https://github.com/MyElectricalData/myelectricaldata_new/commit/2d8dfec1ea969bd2ef4afcacbaa179790b1fbad6))
+* Améliorer l'UI du panneau de filtres des logs avec header réduit interactif ([b7fa74d](https://github.com/MyElectricalData/myelectricaldata_new/commit/b7fa74d73bea0890554efac0a4e0740bcc620f0c))
+* Améliorer la gestion des PDL avec réorganisation par glisser-déposer et mise à jour de la documentation ([f50bf67](https://github.com/MyElectricalData/myelectricaldata_new/commit/f50bf67658bf4bb81a4a1778fd75218263789034))
+* améliorer la mise en page réactive des composants de consommation ([b7e6f3d](https://github.com/MyElectricalData/myelectricaldata_new/commit/b7e6f3d3bdbd0dd197049d1a5da44a140d4dedf0))
+* améliorer le flux OAuth et l'UX du Dashboard après consentement ([46a4269](https://github.com/MyElectricalData/myelectricaldata_new/commit/46a426909fb90da5252664aca0dcf9a6b4c3470c))
+* Améliorer le style des composants PDLCard et Dashboard avec des ajustements de couleurs et de tailles ([3414421](https://github.com/MyElectricalData/myelectricaldata_new/commit/341442141f6ce105255a153ea2df3fd3a32f7a36))
+* Améliorer le style et l'interactivité des composants PDLCard avec des ombres et des couleurs mises à jour ([a9c46cc](https://github.com/MyElectricalData/myelectricaldata_new/commit/a9c46ccf418fcdce3336ae25341153df52b68c7b))
+* **api:** add automatic seeding of default roles and permissions ([#31](https://github.com/MyElectricalData/myelectricaldata_new/issues/31)) ([1049553](https://github.com/MyElectricalData/myelectricaldata_new/commit/104955319a7344e9920f75fdbb5e55e273c131cf))
+* **api:** sync ADMIN_EMAILS users with admin role at startup ([#32](https://github.com/MyElectricalData/myelectricaldata_new/issues/32)) ([67cbb4e](https://github.com/MyElectricalData/myelectricaldata_new/commit/67cbb4e905d066e319dcaf74652cee159837243a))
+* avertissement fallback + correction URLs manquantes ([a035577](https://github.com/MyElectricalData/myelectricaldata_new/commit/a035577159de610889be9883844caff0d10b0e5a))
+* cache scraped offers + auto-create providers with defaults ([4a6d334](https://github.com/MyElectricalData/myelectricaldata_new/commit/4a6d334567fee4b97a9070ec554510e4be245a72))
+* **chat:** améliorer la gestion de la saisie avec un textarea redimensionnable et prise en charge des nouvelles lignes ([51f4d1e](https://github.com/MyElectricalData/myelectricaldata_new/commit/51f4d1e34ed7bbf2b76b45954aa8fc0768cb9950))
+* **ci:** configure semantic-release with develop/main workflow ([a78a3ec](https://github.com/MyElectricalData/myelectricaldata_new/commit/a78a3ecd796ecb7298c21e57b2e23a49da5345ab))
+* **commands:** add /sync command for worktree synchronization ([#56](https://github.com/MyElectricalData/myelectricaldata_new/issues/56)) ([200201b](https://github.com/MyElectricalData/myelectricaldata_new/commit/200201bec24762a927efebb8249b79b5cb1b9f44))
+* **conductor:** add Docker Compose dev environment with dynamic ports ([#78](https://github.com/MyElectricalData/myelectricaldata_new/issues/78)) ([cdf5e99](https://github.com/MyElectricalData/myelectricaldata_new/commit/cdf5e99f5ae06707f21fb08927bdc4f51f1b2312))
+* **contribute:** ajouter des onglets pour la gestion des contributions et améliorer la navigation ([d761afa](https://github.com/MyElectricalData/myelectricaldata_new/commit/d761afad496341890834a191bfbe47df8a2fb71b))
+* **contributions:** add rejection modal with message storage and email notifications ([#77](https://github.com/MyElectricalData/myelectricaldata_new/issues/77)) ([e15ba72](https://github.com/MyElectricalData/myelectricaldata_new/commit/e15ba72ac24dbbdb02d7940d83dd37112fc15070))
+* **contributions:** add rejection shortcuts and email notification ([a3ebcf3](https://github.com/MyElectricalData/myelectricaldata_new/commit/a3ebcf3a6c090e047ab7fecba83ee800187581db))
+* **contributions:** ajouter la gestion des messages non lus et le comptage des contributions non lues ([6ce2230](https://github.com/MyElectricalData/myelectricaldata_new/commit/6ce2230dfcc579c36d4127d8e241b710c7ba9d20))
+* **dashboard:** ajouter un bouton de consentement avec tooltip et image pour Enedis ([60df747](https://github.com/MyElectricalData/myelectricaldata_new/commit/60df7478bee9baf6de2a13d84c3890a024972d85))
+* **dashboard:** mettre à jour le style du bouton de consentement avec des marges et une couleur de fond ([83d5fa1](https://github.com/MyElectricalData/myelectricaldata_new/commit/83d5fa18aea4026d8a60d19f71a903ec0616ebad))
+* **db:** modifier la contrainte de clé étrangère pour linked_production_pdl_id afin d'utiliser ON DELETE SET NULL ([6da2a77](https://github.com/MyElectricalData/myelectricaldata_new/commit/6da2a775b7de3626d904809bb234c514b204d3a2))
+* **demo:** Implement demo account creation and data generation ([c039742](https://github.com/MyElectricalData/myelectricaldata_new/commit/c03974289e6bbed0b9ee178034813fec6c95f67a))
+* **docs:** ajouter une sidebar pour le Client Local avec des sections d'introduction, d'installation et de configuration ([517b8e9](https://github.com/MyElectricalData/myelectricaldata_new/commit/517b8e995ee43405828653f65d28ea8dd2f63190))
+* **engie-scraper:** switch from PDF to HelloWatt web scraping ([#67](https://github.com/MyElectricalData/myelectricaldata_new/issues/67)) ([d5a6d71](https://github.com/MyElectricalData/myelectricaldata_new/commit/d5a6d713fdc84e1f93edf5acca66303856db8087))
+* Enhance Admin and API documentation pages, improve layout and transitions ([3b50f73](https://github.com/MyElectricalData/myelectricaldata_new/commit/3b50f7368a8d85b2c003fd4265e397c59ea35e3c))
+* Enhance admin contributions page with detailed features and statistics ([261aeb4](https://github.com/MyElectricalData/myelectricaldata_new/commit/261aeb40f61c9e2b750a3983f9ec98d3c142530c))
+* Enhance Admin PDL Management Interface ([e22acb7](https://github.com/MyElectricalData/myelectricaldata_new/commit/e22acb7b2d9cdbd58461c320ea0b36c0c59be135))
+* Enhance PowerPeaks component with multi-year selection and zoom functionality ([dc12655](https://github.com/MyElectricalData/myelectricaldata_new/commit/dc12655d7f8f9b02cf5e4b19b2329119796b98a3))
+* Implement cache synchronization using BroadcastChannel API ([66c98e7](https://github.com/MyElectricalData/myelectricaldata_new/commit/66c98e7d2481ff385b96b443e2f42380976faf60))
+* Implement TEMPO calendar page with data fetching and visualization ([e1226ca](https://github.com/MyElectricalData/myelectricaldata_new/commit/e1226ca86945ef95713545bac9969e64799b8ed3))
+* Intégrer Ekwateur et compléter l'écosystème de 8 fournisseurs d'énergie ([5f80927](https://github.com/MyElectricalData/myelectricaldata_new/commit/5f809272bca1651e31b31981c80a995e0a42c306))
+* **layout:** ajouter des sous-menus déroulants pour les sections Consommation et Administration ([386ba20](https://github.com/MyElectricalData/myelectricaldata_new/commit/386ba2004ae3dc96970391bd4302a566d1a7c8d3))
+* **LoadingProgress:** ajouter une fonctionnalité d'auto-développement et d'auto-repli pour améliorer l'expérience utilisateur ([f8a6bb7](https://github.com/MyElectricalData/myelectricaldata_new/commit/f8a6bb7208cac2098e948a090d87b12237162f45))
+* make demo account read-only ([#83](https://github.com/MyElectricalData/myelectricaldata_new/issues/83)) ([4e97130](https://github.com/MyElectricalData/myelectricaldata_new/commit/4e97130f3ef3588d3210b311b3b19f13cf561858))
+* mise à jour des pages avec de nouveaux titres et icônes, ajout de la page "Contribuer" et amélioration de la gestion des données ([2737191](https://github.com/MyElectricalData/myelectricaldata_new/commit/2737191788c225b481bc120eaa23a27a6ac0729c))
+* **OAuth:** améliorer la gestion des erreurs de format PDL et mise à jour des messages d'erreur dans le tableau de bord ([99f3131](https://github.com/MyElectricalData/myelectricaldata_new/commit/99f3131f81ed001ce1e4febf418994b8db61c924))
+* **OfferSelector:** enhance pricing display and add detailed price breakdown for energy offers ([5f3e33f](https://github.com/MyElectricalData/myelectricaldata_new/commit/5f3e33f0d0b92f23a63df145601ae2e1ec2e802b))
+* **price_scrapers:** ajouter le scraper Mint Énergie et mettre à jour les références dans les services ([6c69c54](https://github.com/MyElectricalData/myelectricaldata_new/commit/6c69c543babdf433bf2d72f69b0724343c5bea12))
+* **production:** Afficher les PDLs de consommation avec production liée ([a61b229](https://github.com/MyElectricalData/myelectricaldata_new/commit/a61b2291004f0acedfb8026bd592d2b3c6702364))
+* Refactor consumption and production data fetching with Zustand store integration ([7df10d2](https://github.com/MyElectricalData/myelectricaldata_new/commit/7df10d2d09380089f6186abae3fddd63c7936541))
+* Refactor logging and debug mode handling across components for improved clarity and performance ([a731835](https://github.com/MyElectricalData/myelectricaldata_new/commit/a7318351bba7db77018b5c5b07f46128294383d4))
+* refactor Production page to use new DetailedCurve component and implement responsive day count hook ([f2ede8d](https://github.com/MyElectricalData/myelectricaldata_new/commit/f2ede8d2602c33e95561621c7e197773f665adf4))
+* rendre les servers Swagger dynamiques selon FRONTEND_URL ([0efad83](https://github.com/MyElectricalData/myelectricaldata_new/commit/0efad83fbd76a8e9ba4a1ff4c2e2ee102cf13b03))
+* Réorganiser et améliorer le composant InfoBlock pour une meilleure présentation des informations ([cfcb01b](https://github.com/MyElectricalData/myelectricaldata_new/commit/cfcb01b3ac0af1c60a4f4f9d4944ee6f07af389f))
+* **scraper:** add Octopus Energy price scraper with HelloWatt integration ([#69](https://github.com/MyElectricalData/myelectricaldata_new/issues/69)) ([77b307a](https://github.com/MyElectricalData/myelectricaldata_new/commit/77b307aca468847a2f794df876ee942ab0b17cb9))
+* **scraper:** add Vattenfall energy provider with price extraction ([#68](https://github.com/MyElectricalData/myelectricaldata_new/issues/68)) ([f06de22](https://github.com/MyElectricalData/myelectricaldata_new/commit/f06de22f52c15fb793b1a7641a09f9702d93dd0d))
+* **scrapers:** add UFC Que Choisir energy price scraper ([38d8fee](https://github.com/MyElectricalData/myelectricaldata_new/commit/38d8fee65e7e4b7bded35bf48046acf811bd2d00))
+* **scrapers:** add UFC Que Choisir energy price scraper ([#76](https://github.com/MyElectricalData/myelectricaldata_new/issues/76)) ([6610dc5](https://github.com/MyElectricalData/myelectricaldata_new/commit/6610dc5627d8f023ea124d609d2d05159e206fed))
+* **scrapers:** améliorer UX sync + thread pool + mutex ([e421cf2](https://github.com/MyElectricalData/myelectricaldata_new/commit/e421cf2303e97d3683f99ce9f5477e6ad8a21f73))
+* **seo:** implement comprehensive SEO improvements ([#23](https://github.com/MyElectricalData/myelectricaldata_new/issues/23)) ([2826a9c](https://github.com/MyElectricalData/myelectricaldata_new/commit/2826a9ce3d71559ce18e16c8849adb19e8d41834))
+* **Simulator:** Add period selection functionality with custom date range support ([bfad935](https://github.com/MyElectricalData/myelectricaldata_new/commit/bfad935de0b7c59c4287c5dae18f58fa7dd556a0))
+* **simulator:** ajouter la prise en charge de l'offre ZEN_FLEX et améliorer les informations de simulation ([3ef1216](https://github.com/MyElectricalData/myelectricaldata_new/commit/3ef12164d8e98c7c5ffdf7d37e2c81e85bd384cf))
+* **Simulator:** enhance simulation functionality with auto-launch and improved loading progress ([10dd001](https://github.com/MyElectricalData/myelectricaldata_new/commit/10dd001c7063cfc3a81485e035e9080eb7accc41))
+* **simulator:** étendre la logique de prix pour inclure les offres HC_NUIT_WEEKEND et WEEKEND ([8e87273](https://github.com/MyElectricalData/myelectricaldata_new/commit/8e87273ef3ad5fa25d79dc8bf9b956507719627d))
+* **UFCQueChoisirScraper:** ajouter l'URL de l'offre pour chaque offre récupérée ([44d6352](https://github.com/MyElectricalData/myelectricaldata_new/commit/44d6352b2f28abd462201877b06b1f975c52fce5))
+* **web:** add password visibility toggle on login ([#46](https://github.com/MyElectricalData/myelectricaldata_new/issues/46)) ([3641ab3](https://github.com/MyElectricalData/myelectricaldata_new/commit/3641ab346e56c55da279803a8081241095111228)), closes [#41](https://github.com/MyElectricalData/myelectricaldata_new/issues/41) [#43](https://github.com/MyElectricalData/myelectricaldata_new/issues/43) [#45](https://github.com/MyElectricalData/myelectricaldata_new/issues/45)
+* **web:** add theme-aware logo switching ([186ff83](https://github.com/MyElectricalData/myelectricaldata_new/commit/186ff83f66af8b77f670703c0b1425d0c21f459e))
+
+### Bug Fixes
+
+* Add location state handling for navigation in ProtectedRoute, Login, and Settings components ([e6c65a4](https://github.com/MyElectricalData/myelectricaldata_new/commit/e6c65a4dc1de47bcb24ca8a95b02be6716148e39))
+* **api:** add migration for selected_offer_id column in pdls table ([#38](https://github.com/MyElectricalData/myelectricaldata_new/issues/38)) ([f734ee9](https://github.com/MyElectricalData/myelectricaldata_new/commit/f734ee966b0b0159b59686dcdc7805054520024e))
+* **conductor:** simplify config format for app detection ([#80](https://github.com/MyElectricalData/myelectricaldata_new/issues/80)) ([a39425a](https://github.com/MyElectricalData/myelectricaldata_new/commit/a39425a8a6ca23ff11d49823be923b0589d64b36))
+* **conductor:** support multi-instance deployment with external services ([#79](https://github.com/MyElectricalData/myelectricaldata_new/issues/79)) ([d93523b](https://github.com/MyElectricalData/myelectricaldata_new/commit/d93523b89c827b6d89ef9f02bd981fd586e1a98f))
+* **consumption:** display correct year labels for annual curve ([#50](https://github.com/MyElectricalData/myelectricaldata_new/issues/50)) ([4fa3510](https://github.com/MyElectricalData/myelectricaldata_new/commit/4fa3510656216ab2255e160133003b4ebd58bc49))
+* corriger canAccessAdmin pour vérifier is_admin en plus du rôle ([cb21a08](https://github.com/MyElectricalData/myelectricaldata_new/commit/cb21a08e2a8052502cfb173d270e0f5670185fb9))
+* Corriger l'alignement des jours du calendrier pour le format français ([09af206](https://github.com/MyElectricalData/myelectricaldata_new/commit/09af206090e4c691818f024e838c610364290fd2))
+* corriger la détection admin (combiner DB + ADMIN_EMAILS) ([a1a187d](https://github.com/MyElectricalData/myelectricaldata_new/commit/a1a187d0728ffb759eae768ac3911c0b3b023c2f))
+* corriger la gestion du propriétaire dans le workflow de publication Helm ([9289f76](https://github.com/MyElectricalData/myelectricaldata_new/commit/9289f765105379ed5f418edc4155dab5d97c687c))
+* corriger le cache PDL apres consentement ([7c80d2f](https://github.com/MyElectricalData/myelectricaldata_new/commit/7c80d2f25f4f6269549a09ed33daab350d288d9d))
+* corriger le positionnement des modals d'onboarding ([2e841c7](https://github.com/MyElectricalData/myelectricaldata_new/commit/2e841c76edfc03b0f3789f8b14ef8794e86837e3))
+* Corriger les issues Copilot critiques et importantes sur AdminLogs ([034ff09](https://github.com/MyElectricalData/myelectricaldata_new/commit/034ff09962725be9d1ed8c4676e04415d7a2726c))
+* Corriger les issues GitHub Copilot (imports et variables inutilisés) ([43e6954](https://github.com/MyElectricalData/myelectricaldata_new/commit/43e69545cafae5412023a1ba5eb8c4217c60c9ef)), closes [#3](https://github.com/MyElectricalData/myelectricaldata_new/issues/3)
+* corriger position fixed du HelpButton et cache IndexedDB ([2b03e48](https://github.com/MyElectricalData/myelectricaldata_new/commit/2b03e4865fd80e6d0f24a3a3430fec8161a5b505))
+* **dev:** enable recursive file watching for backend hot reload ([#75](https://github.com/MyElectricalData/myelectricaldata_new/issues/75)) ([e7ea921](https://github.com/MyElectricalData/myelectricaldata_new/commit/e7ea92152b5bf1a049080f7bd123aa523dcf2eec))
+* **helm:** disable backend PVC when using PostgreSQL ([4d7fec2](https://github.com/MyElectricalData/myelectricaldata_new/commit/4d7fec2e1d191907bf557fce6a40cbccf36bc143))
+* hide linked production PDLs from selector ([#73](https://github.com/MyElectricalData/myelectricaldata_new/issues/73)) ([10559d7](https://github.com/MyElectricalData/myelectricaldata_new/commit/10559d705ae9dd44cc924d6f826fc11655d86619))
+* implement Ekwateur HTML parsing and update Dec 2025 prices ([#57](https://github.com/MyElectricalData/myelectricaldata_new/issues/57)) ([87c9c1d](https://github.com/MyElectricalData/myelectricaldata_new/commit/87c9c1df22b3cf5a51825ece5ea787233055bac8))
+* Migrer React Query Persist vers IndexedDB pour supporter les grandes données ([9d75b38](https://github.com/MyElectricalData/myelectricaldata_new/commit/9d75b382b3723922ede2121b3b602b861f7bb55b))
+* ne pas afficher localhost dans Swagger en production ([3ac244f](https://github.com/MyElectricalData/myelectricaldata_new/commit/3ac244fc804dd350a3300055eca04e1262db4579))
+* remove unused applyProgress state (build error) ([a77347a](https://github.com/MyElectricalData/myelectricaldata_new/commit/a77347a91abbce4df519b466f5c37e982a98d546))
+* **scraper:** fix Enercoop PDF parser to extract real prices ([#63](https://github.com/MyElectricalData/myelectricaldata_new/issues/63)) ([1c0fa86](https://github.com/MyElectricalData/myelectricaldata_new/commit/1c0fa865ba162b6e9a73dbb68c41267aec3f117d))
+* **scraper:** implement Engie PDF parsing instead of fallback ([#62](https://github.com/MyElectricalData/myelectricaldata_new/issues/62)) ([3d5809f](https://github.com/MyElectricalData/myelectricaldata_new/commit/3d5809f962eb020d2ed773be5a3197efc54fa896))
+* **scraper:** implement PDF parsing for TotalEnergies instead of always falling back ([#60](https://github.com/MyElectricalData/myelectricaldata_new/issues/60)) ([ca5df43](https://github.com/MyElectricalData/myelectricaldata_new/commit/ca5df4370c490fa3a0f8425640b4cf1fdffa718d))
+* **scraper:** implement Priméo Énergie PDF parsing instead of fallback ([#59](https://github.com/MyElectricalData/myelectricaldata_new/issues/59)) ([a931a24](https://github.com/MyElectricalData/myelectricaldata_new/commit/a931a249ecf31b6ef324df663bcbabddb81bba07))
+* **scraper:** rewrite Alpiq scraper to use HelloWatt instead of PDF ([#81](https://github.com/MyElectricalData/myelectricaldata_new/issues/81)) ([219b10f](https://github.com/MyElectricalData/myelectricaldata_new/commit/219b10fdeff4367840ec003788e9c45e481579c9))
+* **scraper:** use TTC prices instead of HT for Priméo Énergie ([#64](https://github.com/MyElectricalData/myelectricaldata_new/issues/64)) ([f9e2707](https://github.com/MyElectricalData/myelectricaldata_new/commit/f9e2707c9796c6af313ebb9a9dceb21e33c299b9))
+* **seo:** use v2 subdomain for beta OG images ([#29](https://github.com/MyElectricalData/myelectricaldata_new/issues/29)) ([bb28d93](https://github.com/MyElectricalData/myelectricaldata_new/commit/bb28d93a4e8a6b08d9a3cd34cb676e35424a471d))
+* simplification de la configuration des sidebars en supprimant des éléments inutiles ([1fc7434](https://github.com/MyElectricalData/myelectricaldata_new/commit/1fc743457221378a0d5d727ab787154864a3157e))
+* simplifier le workflow Docker pour éviter l'erreur push-by-digest ([659166e](https://github.com/MyElectricalData/myelectricaldata_new/commit/659166e13a88145d67200915bd987887684a03a2))
+* **simulator:** fix cache hydration race condition with IndexedDB ([4631798](https://github.com/MyElectricalData/myelectricaldata_new/commit/463179839e8b6d3e2ad387d6d8d685b9b23704d8))
+* **simulator:** resolve race condition in auto-launch with cached data ([#72](https://github.com/MyElectricalData/myelectricaldata_new/issues/72)) ([0526630](https://github.com/MyElectricalData/myelectricaldata_new/commit/052663089685ff00162f5430e351248fc2ebce7b))
+* **simulator:** resolve React hooks violations ([#61](https://github.com/MyElectricalData/myelectricaldata_new/issues/61)) ([21d3993](https://github.com/MyElectricalData/myelectricaldata_new/commit/21d3993d1262dcf05cbd705bafab5d442662026e)), closes [#310](https://github.com/MyElectricalData/myelectricaldata_new/issues/310) [#310](https://github.com/MyElectricalData/myelectricaldata_new/issues/310)
+* **simulator:** use subscription pattern for cache hydration ([#74](https://github.com/MyElectricalData/myelectricaldata_new/issues/74)) ([f902c18](https://github.com/MyElectricalData/myelectricaldata_new/commit/f902c18c77c23e191fbccb528d5bc735d4cf4420))
+* Supprimer les variables inutilisées (LoadingStatusBadge et AdminOffers) ([98d7c09](https://github.com/MyElectricalData/myelectricaldata_new/commit/98d7c0974aaae07cbc7d741e9a476b3c42f92871)), closes [#3](https://github.com/MyElectricalData/myelectricaldata_new/issues/3)
+* UI improvements - cache, tooltip, help button ([f989c02](https://github.com/MyElectricalData/myelectricaldata_new/commit/f989c02c34dc3001a59a049eefd722f0d4be5a8f))
+* Update cache persistence logic for energy providers and enhance admin offers page with token checks and real-time messaging features ([14db3a2](https://github.com/MyElectricalData/myelectricaldata_new/commit/14db3a2cd407ae92907760a04c6a7eb7aa2c1945))
+* use spawn context for ProcessPoolExecutor to avoid asyncio deadlocks ([f72cbd4](https://github.com/MyElectricalData/myelectricaldata_new/commit/f72cbd436fd9932149cda84bd48e681b3ec3e051))
+* Utiliser UTC pour le calcul des dates dans DetailedProductionCurve ([a88f7f2](https://github.com/MyElectricalData/myelectricaldata_new/commit/a88f7f2658fde802bccd1c377557753b066947e1))
+* utiliser window.__ENV__ pour l'URL API dans ApiDocs ([8a78208](https://github.com/MyElectricalData/myelectricaldata_new/commit/8a78208fd4c7bc807499c51c254147daa4a8b1a4))
+* **web:** display selected provider on initial page load ([#71](https://github.com/MyElectricalData/myelectricaldata_new/issues/71)) ([fc910ed](https://github.com/MyElectricalData/myelectricaldata_new/commit/fc910edf58e28b04ff12a9db79a99a888a1094f4))
+* **web:** hide selected offer and expand info when no consumption data ([#39](https://github.com/MyElectricalData/myelectricaldata_new/issues/39)) ([823f338](https://github.com/MyElectricalData/myelectricaldata_new/commit/823f33890ac74abf9147e20f1bf5a588a006ab52))
+* **web:** move @headlessui/react to react-vendor chunk ([#65](https://github.com/MyElectricalData/myelectricaldata_new/issues/65)) ([2a75fbf](https://github.com/MyElectricalData/myelectricaldata_new/commit/2a75fbf38d54b82dc1552bdf2ba58c9735109c9e))
+* **web:** regenerate package-lock.json for Docker build ([#51](https://github.com/MyElectricalData/myelectricaldata_new/issues/51)) ([3cc8293](https://github.com/MyElectricalData/myelectricaldata_new/commit/3cc82938df1abf3efcef5b17684b071aa1214156))
+* **web:** regenerate package-lock.json for npm ci compatibility ([#42](https://github.com/MyElectricalData/myelectricaldata_new/issues/42)) ([ebd9046](https://github.com/MyElectricalData/myelectricaldata_new/commit/ebd904657e12b43c5a4bc8f28fe6eecc427f6c03))
+* **web:** resolve TypeScript build errors ([dbd6386](https://github.com/MyElectricalData/myelectricaldata_new/commit/dbd6386faf286a7432718e3aab02718e0dfcb3ad))
+* **web:** resolve TypeScript build errors ([#37](https://github.com/MyElectricalData/myelectricaldata_new/issues/37)) ([92023f5](https://github.com/MyElectricalData/myelectricaldata_new/commit/92023f528e044433774a4712408d9a7d192733dc)), closes [#33](https://github.com/MyElectricalData/myelectricaldata_new/issues/33)
+* **web:** uniformize page top spacing across all pages ([edd4627](https://github.com/MyElectricalData/myelectricaldata_new/commit/edd46271362e10f200c6685a41f7b21c52e0d19a))
+* **web:** use object-based manualChunks to prevent circular deps ([#66](https://github.com/MyElectricalData/myelectricaldata_new/issues/66)) ([61de93a](https://github.com/MyElectricalData/myelectricaldata_new/commit/61de93a39e8f135453872b051a06dca1e126de82))
+
+### Performance
+
+* paralléliser les builds Docker backend et frontend ([5c90b92](https://github.com/MyElectricalData/myelectricaldata_new/commit/5c90b92f4c9a764cade00e4cddc4f02863c991b4))
+* use ProcessPoolExecutor for PDF parsing to bypass GIL ([b3fd338](https://github.com/MyElectricalData/myelectricaldata_new/commit/b3fd338a53e43db2cf2cbc44bf73efaa52eb317a))
+* **web:** optimize frontend build with SWC and code splitting ([#55](https://github.com/MyElectricalData/myelectricaldata_new/issues/55)) ([1e73759](https://github.com/MyElectricalData/myelectricaldata_new/commit/1e73759380676c1b0ddfa43b7490f892426ec992))
+
+### Refactoring
+
+* Corriger les nitpicks Copilot sur AdminLogs et Layout ([bb767b3](https://github.com/MyElectricalData/myelectricaldata_new/commit/bb767b3fea7876dfae791995f0393b9497f73b03))
+* remplacer Landing v1 par v2 + ajout blague disponibilité ([a8298fe](https://github.com/MyElectricalData/myelectricaldata_new/commit/a8298fed78dea6cec2155ba708e82a1fb0d63877))
+* **simulator:** supprimer les calculs de différence de coût pour les offres ([fc2f447](https://github.com/MyElectricalData/myelectricaldata_new/commit/fc2f4472705288eda9ad937bfdb4a2a6c5e0d87c))
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Fixed
+- **[Frontend]** Calendrier de navigation - Correction de l'alignement des jours pour le calendrier français
+  - Les jours sont maintenant correctement alignés avec lundi en première colonne (L, M, M, J, V, S, D)
+  - Fix: `getDay()` retourne 0 pour dimanche, ajout de transformation modulo `(getDay() + 6) % 7`
+  - Exemple: 4 septembre 2025 (jeudi) s'affiche maintenant dans la colonne jeudi et non vendredi
+  - Fichier: `apps/web/src/pages/Consumption/components/DetailedLoadCurve.tsx`
+
+### Improved
+- **[Frontend]** Navigation par jour dans la courbe de charge détaillée
+  - Boutons de jour affichés sur 2 lignes : date complète (ex: "lun. 17 nov") + puissance (ex: "12.45 kWh")
+  - Nombre de jours visibles calculé dynamiquement avec hook `useResponsiveDayCount`
+  - Ajustement automatique selon la largeur du conteneur (min 3 jours, max 14 jours)
+  - Fichier: `apps/web/src/pages/Consumption/hooks/useResponsiveDayCount.ts`
+
+- **[Frontend]** Sélection de date intelligente dans le calendrier
+  - Lorsqu'une date nécessite le chargement d'une nouvelle semaine, l'utilisateur arrive maintenant sur la date sélectionnée (et non la première date)
+  - Implémentation d'un état `pendingDateSelection` pour mémoriser la date cliquée pendant le chargement
+  - Navigation automatique vers le bon jour une fois les données chargées
+
+- **[Frontend]** Comparaisons semaine -1 et année -1
+  - Extraction automatique des données de comparaison depuis le cache React Query
+  - Parcours intelligent des queries en cache pour trouver les données par filtrage de date
+  - Support du format batch avec filtrage sur `interval_reading` array
+  - Boutons de comparaison toujours actifs (suppression des checks de disponibilité restrictifs)

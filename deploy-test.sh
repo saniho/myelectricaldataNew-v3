@@ -1,51 +1,50 @@
 #!/bin/bash
-# Construit et lance MyElectricalData new en local (LXC, VM, poste de test).
+# Construit et lance MyElectricalData (application autonome, mode client) en local.
+# Un seul conteneur : front + API + SQLite. Pas d'add-on, pas de PostgreSQL.
 #
 # Usage :
 #   ./deploy-test.sh                      # identifiants factices, port 127.0.0.1:8100
 #   MED_CLIENT_ID=xxx MED_CLIENT_SECRET=yyy ./deploy-test.sh
 #   PORT=18100 ./deploy-test.sh
 #   BIND=0.0.0.0 ./deploy-test.sh         # UI accessible depuis l'extérieur (LXC)
-#   MED_VERSION=2.26.0 ./deploy-test.sh   # version amont (défaut : Dockerfile)
 #
 # Prérequis : docker. Arrêt : docker rm -f med-test.
 set -euo pipefail
 
-IMAGE="${IMAGE:-med-test}"
+IMAGE="${IMAGE:-myelectricaldata-client:local}"
 NAME="${NAME:-med-test}"
 PORT="${PORT:-8100}"
 BIND="${BIND:-127.0.0.1}"
-MED_VERSION="${MED_VERSION:-}"
-ADDON_DIR="$(cd "$(dirname "$0")" && pwd)/myelectricaldata_new"
 DATA="${DATA:-/opt/med/data}"
+REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-[ -d "$ADDON_DIR" ] || { echo "ERREUR : $ADDON_DIR introuvable (lancer depuis le dépôt)." >&2; exit 1; }
+[ -f "$REPO_DIR/Dockerfile" ] || { echo "ERREUR : Dockerfile introuvable dans $REPO_DIR." >&2; exit 1; }
 command -v docker >/dev/null || { echo "ERREUR : docker absent (apt install docker.io)." >&2; exit 1; }
 
 # --- Construction ---
 echo "Construction de $IMAGE..."
-# BuildKit fournit BUILDPLATFORM, utilisé par le Dockerfile (« FROM --platform=$BUILDPLATFORM »).
-# Avec le builder legacy (docker 20.10 des LXC), BUILDPLATFORM est vide et le build échoue.
-export DOCKER_BUILDKIT=1
-build_args=(--pull)
-[ -n "$MED_VERSION" ] && build_args+=(--build-arg "MED_VERSION=$MED_VERSION")
-docker build "${build_args[@]}" -t "$IMAGE" "$ADDON_DIR"
+docker build --pull -t "$IMAGE" "$REPO_DIR"
 
-# --- Options ---
+# --- Configuration / données ---
 mkdir -p "$DATA"
-if [ ! -s "$DATA/options.json" ]; then
-  cat > "$DATA/options.json" <<JSON
-{"med_client_id":"${MED_CLIENT_ID:-cli_test}","med_client_secret":"${MED_CLIENT_SECRET:-secret_test}","med_api_url":"https://www.v2.myelectricaldata.fr/api","debug":${DEBUG:-false},"periode_analyse":"defaut","periode_debut":"1/9","grafana_password":""}
-JSON
-  echo "options.json créé dans $DATA (identifiants factices)."
+ENV_FILE="$DATA/.env"
+if [ ! -s "$ENV_FILE" ]; then
+  SECRET_KEY="${SECRET_KEY:-$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')}"
+  cat > "$ENV_FILE" <<EOF
+MED_CLIENT_ID=${MED_CLIENT_ID:-cli_test}
+MED_CLIENT_SECRET=${MED_CLIENT_SECRET:-secret_test}
+MED_API_URL=${MED_API_URL:-https://www.v2.myelectricaldata.fr/api}
+SECRET_KEY=${SECRET_KEY}
+TZ=${TZ:-Europe/Paris}
+DEBUG=${DEBUG:-false}
+EOF
+  chmod 600 "$ENV_FILE"
+  echo "$ENV_FILE créé (identifiants factices si non fournis)."
 fi
-# Le conteneur écrit secret_key, pg_password et PostgreSQL dans /data :
-# le répertoire hôte doit être traversable par le user postgres du conteneur.
-chmod 777 "$DATA"
 
 # --- Démarrage ---
 docker rm -f "$NAME" >/dev/null 2>&1 || true
-docker run -d --name "$NAME" -v "$DATA:/data" -p "$BIND:$PORT:8100" "$IMAGE" >/dev/null
+docker run -d --name "$NAME" --env-file "$ENV_FILE" -v "$DATA:/app/data" -p "$BIND:$PORT:80" "$IMAGE" >/dev/null
 
 echec() {
   echo "ERREUR : $1" >&2
@@ -68,10 +67,9 @@ case "$reponse" in
   *) echec "backend ne répond pas sur /api/ping : $reponse" ;;
 esac
 curl -fsS --max-time 3 "http://127.0.0.1:$PORT/" | grep -q '<div id="root"' \
-  || echec "interface web non servie sur le port 8100."
+  || echec "interface web non servie sur le port $PORT."
 
-version=$(docker exec "$NAME" sh -c 'echo "${MED_VERSION:-inconnue}"' 2>/dev/null || echo inconnue)
-echo "OK : MyElectricalData $version (démarrage réel vérifié)."
+echo "OK : MyElectricalData (application autonome, démarrage réel vérifié)."
 if [ "$BIND" = "127.0.0.1" ]; then
   echo "  UI      : http://127.0.0.1:$PORT (locale ; BIND=0.0.0.0 pour l'ouvrir)"
 else
@@ -79,4 +77,4 @@ else
 fi
 echo "  Logs    : docker logs -f $NAME"
 echo "  Arrêt   : docker rm -f $NAME"
-echo "  Données : $DATA (identifiants réels : éditer options.json puis relancer)"
+echo "  Données : $DATA (SQLite + $ENV_FILE ; identifiants réels : éditer .env puis relancer)"
