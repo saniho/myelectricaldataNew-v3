@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..adapters.myelectricaldata import get_med_adapter
+from ..adapters.myelectricaldata import RateLimitExceededError, get_med_adapter
 from ..middleware import get_current_user
 from ..models import PDL, User
 from ..models.database import get_db
@@ -101,6 +101,28 @@ async def verify_pdl_ownership(usage_point_id: str, user: User, db: AsyncSession
     )
     pdl = result.scalar_one_or_none()
     return pdl is not None
+
+
+def _gateway_error_detail(error: Exception, *, partial: bool = False) -> ErrorDetail:
+    """Erreur de passerelle à renvoyer au client, sans perdre l'heure de reprise d'un refus de quota.
+
+    Sans ça, un 429 Enedis sur une courbe détaillée devenait un succès avec 0 point : l'écran
+    affichait « aucune donnée » au lieu du quota atteint (et le front ne pouvait pas proposer
+    d'heure de reprise).
+    """
+    if partial:
+        message = str(error) or "une partie de l'historique n'a pas pu être récupérée"
+        detail = ErrorDetail(code="PARTIAL_DATA", message=message)
+    elif isinstance(error, RateLimitExceededError):
+        detail = ErrorDetail(
+            code="ENEDIS_RATE_LIMITED",
+            message=error.message,
+            retry_at=error.retry_at,
+            reason=error.reason,
+        )
+    else:
+        detail = ErrorDetail(code="GATEWAY_ERROR", message=str(error) or type(error).__name__)
+    return detail
 
 
 def extract_gateway_data(response: dict) -> dict:
@@ -403,6 +425,7 @@ async def get_consumption_detail(
 
         # Fetch only missing ranges from gateway
         adapter = get_med_adapter()
+        fetch_error: Exception | None = None
         for range_start, range_end in missing_ranges:
             try:
                 response = await adapter.get_consumption_detail(
@@ -417,6 +440,7 @@ async def get_consumption_detail(
                     f"for range {range_start} to {range_end}"
                 )
             except Exception as e:
+                fetch_error = fetch_error or e
                 logger.warning(
                     f"[{usage_point_id}] Failed to fetch detail {range_start} to {range_end}: {e}"
                 )
@@ -424,9 +448,15 @@ async def get_consumption_detail(
         # Sort by date
         all_readings.sort(key=lambda x: x.get("d", ""))
 
+        data = format_detail_response(usage_point_id, start, end, all_readings, from_cache=False)
+        if fetch_error is not None and not all_readings:
+            # Rien de local et la passerelle a refusé : remonter l'erreur (429, timeout) au lieu d'un
+            # succès vide qui laisse l'écran croire qu'il n'y a aucune donnée.
+            return APIResponse(success=False, error=_gateway_error_detail(fetch_error))
         return APIResponse(
             success=True,
-            data=format_detail_response(usage_point_id, start, end, all_readings, from_cache=False),
+            data=data,
+            error=_gateway_error_detail(fetch_error, partial=True) if fetch_error else None,
         )
 
     else:
@@ -439,10 +469,7 @@ async def get_consumption_detail(
             return APIResponse(success=True, data=data)
         except Exception as e:
             logger.error(f"[{usage_point_id}] Error fetching detailed consumption: {e}")
-            return APIResponse(
-                success=False,
-                error=ErrorDetail(code="GATEWAY_ERROR", message=str(e)),
-            )
+            return APIResponse(success=False, error=_gateway_error_detail(e))
 
 
 async def _max_power_data(
@@ -681,6 +708,7 @@ async def get_production_detail(
 
         # Fetch only missing ranges from gateway
         adapter = get_med_adapter()
+        fetch_error: Exception | None = None
         for range_start, range_end in missing_ranges:
             try:
                 response = await adapter.get_production_detail(
@@ -695,6 +723,7 @@ async def get_production_detail(
                     f"from gateway for range {range_start} to {range_end}"
                 )
             except Exception as e:
+                fetch_error = fetch_error or e
                 logger.warning(
                     f"[{usage_point_id}] Failed to fetch production detail {range_start} to {range_end}: {e}"
                 )
@@ -702,9 +731,15 @@ async def get_production_detail(
         # Sort by date
         all_readings.sort(key=lambda x: x.get("d", ""))
 
+        data = format_detail_response(
+            usage_point_id, start, end, all_readings, from_cache=False, grandeur_metier="PROD"
+        )
+        if fetch_error is not None and not all_readings:
+            return APIResponse(success=False, error=_gateway_error_detail(fetch_error))
         return APIResponse(
             success=True,
-            data=format_detail_response(usage_point_id, start, end, all_readings, from_cache=False, grandeur_metier="PROD"),
+            data=data,
+            error=_gateway_error_detail(fetch_error, partial=True) if fetch_error else None,
         )
 
     else:
@@ -717,10 +752,7 @@ async def get_production_detail(
             return APIResponse(success=True, data=data)
         except Exception as e:
             logger.error(f"[{usage_point_id}] Error fetching detailed production: {e}")
-            return APIResponse(
-                success=False,
-                error=ErrorDetail(code="GATEWAY_ERROR", message=str(e)),
-            )
+            return APIResponse(success=False, error=_gateway_error_detail(e))
 
 
 # =========================================================================
@@ -806,6 +838,7 @@ async def get_consumption_detail_batch(
     try:
         local_service = LocalDataService(db)
         all_readings: list[dict] = []
+        fetch_error: Exception | None = None
 
         if use_cache:
             # Récupérer les données locales et les plages manquantes
@@ -828,6 +861,7 @@ async def get_consumption_detail_batch(
 
             # Fetcher uniquement les plages manquantes en chunks de 7 jours
             adapter = get_med_adapter()
+            abort = False
             for range_start, range_end in missing_ranges:
                 current_start = range_start
                 while current_start < range_end:
@@ -846,12 +880,22 @@ async def get_consumption_detail_batch(
                         if not gateway_readings:
                             _backoff_chunk(backoff_key, chunk_end)
                         all_readings.extend(gateway_readings)
+                    except RateLimitExceededError as chunk_error:
+                        # Quota global : inutile d'essayer les chunks suivants.
+                        fetch_error = fetch_error or chunk_error
+                        logger.warning(
+                            f"[{usage_point_id}] Chunk {current_start} - {chunk_end} échoué: {chunk_error}"
+                        )
+                        abort = True
+                        break
                     except Exception as chunk_error:
-                        _backoff_chunk(backoff_key, chunk_end)
+                        fetch_error = fetch_error or chunk_error
                         logger.warning(
                             f"[{usage_point_id}] Chunk {current_start} - {chunk_end} échoué: {chunk_error}"
                         )
                     current_start = chunk_end
+                if abort:
+                    break
 
             logger.info(
                 f"[{usage_point_id}] Batch detail consumption: {len(local_data)} local + "
@@ -873,7 +917,14 @@ async def get_consumption_detail_batch(
                     )
                     gateway_readings = extract_readings_from_response(response)
                     all_readings.extend(gateway_readings)
+                except RateLimitExceededError as chunk_error:
+                    fetch_error = fetch_error or chunk_error
+                    logger.warning(
+                        f"[{usage_point_id}] Chunk {current_start} - {chunk_end} échoué: {chunk_error}"
+                    )
+                    break
                 except Exception as chunk_error:
+                    fetch_error = fetch_error or chunk_error
                     logger.warning(
                         f"[{usage_point_id}] Chunk {current_start} - {chunk_end} échoué: {chunk_error}"
                     )
@@ -882,9 +933,13 @@ async def get_consumption_detail_batch(
         # Trier par date
         all_readings.sort(key=lambda x: x.get("d", ""))
 
+        data = format_detail_response(usage_point_id, start, end, all_readings, from_cache=False)
+        if fetch_error is not None and not all_readings:
+            return APIResponse(success=False, error=_gateway_error_detail(fetch_error))
         return APIResponse(
             success=True,
-            data=format_detail_response(usage_point_id, start, end, all_readings, from_cache=False),
+            data=data,
+            error=_gateway_error_detail(fetch_error, partial=True) if fetch_error else None,
         )
 
     except Exception as e:
@@ -931,6 +986,7 @@ async def get_production_detail_batch(
     try:
         local_service = LocalDataService(db)
         all_readings: list[dict] = []
+        fetch_error: Exception | None = None
 
         if use_cache:
             # Récupérer les données locales et les plages manquantes
@@ -953,6 +1009,7 @@ async def get_production_detail_batch(
 
             # Fetcher uniquement les plages manquantes en chunks de 7 jours
             adapter = get_med_adapter()
+            abort = False
             for range_start, range_end in missing_ranges:
                 current_start = range_start
                 while current_start < range_end:
@@ -971,12 +1028,21 @@ async def get_production_detail_batch(
                         if not gateway_readings:
                             _backoff_chunk(backoff_key, chunk_end)
                         all_readings.extend(gateway_readings)
+                    except RateLimitExceededError as chunk_error:
+                        fetch_error = fetch_error or chunk_error
+                        logger.warning(
+                            f"[{usage_point_id}] Chunk {current_start} - {chunk_end} échoué: {chunk_error}"
+                        )
+                        abort = True
+                        break
                     except Exception as chunk_error:
-                        _backoff_chunk(backoff_key, chunk_end)
+                        fetch_error = fetch_error or chunk_error
                         logger.warning(
                             f"[{usage_point_id}] Chunk {current_start} - {chunk_end} échoué: {chunk_error}"
                         )
                     current_start = chunk_end
+                if abort:
+                    break
 
             logger.info(
                 f"[{usage_point_id}] Batch detail production: {len(local_data)} local + "
@@ -998,7 +1064,14 @@ async def get_production_detail_batch(
                     )
                     gateway_readings = extract_readings_from_response(response)
                     all_readings.extend(gateway_readings)
+                except RateLimitExceededError as chunk_error:
+                    fetch_error = fetch_error or chunk_error
+                    logger.warning(
+                        f"[{usage_point_id}] Chunk {current_start} - {chunk_end} échoué: {chunk_error}"
+                    )
+                    break
                 except Exception as chunk_error:
+                    fetch_error = fetch_error or chunk_error
                     logger.warning(
                         f"[{usage_point_id}] Chunk {current_start} - {chunk_end} échoué: {chunk_error}"
                     )
@@ -1007,9 +1080,15 @@ async def get_production_detail_batch(
         # Trier par date
         all_readings.sort(key=lambda x: x.get("d", ""))
 
+        data = format_detail_response(
+            usage_point_id, start, end, all_readings, from_cache=False, grandeur_metier="PROD"
+        )
+        if fetch_error is not None and not all_readings:
+            return APIResponse(success=False, error=_gateway_error_detail(fetch_error))
         return APIResponse(
             success=True,
-            data=format_detail_response(usage_point_id, start, end, all_readings, from_cache=False, grandeur_metier="PROD"),
+            data=data,
+            error=_gateway_error_detail(fetch_error, partial=True) if fetch_error else None,
         )
 
     except Exception as e:
