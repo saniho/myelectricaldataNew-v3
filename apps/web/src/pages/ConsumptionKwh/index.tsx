@@ -22,6 +22,7 @@ import { InfoBlock } from './components/InfoBlock'
 import { YearlyConsumption } from './components/YearlyConsumption'
 import { HcHpDistribution } from './components/HcHpDistribution'
 import { YearlyStatCards } from './components/YearlyStatCards'
+import { Last7DaysComparison } from './components/Last7DaysComparison'
 import { AnnualCurve } from './components/AnnualCurve'
 import { DetailedCurve } from '@/components/DetailedCurve'
 import { MonthlyHcHp } from './components/MonthlyHcHp'
@@ -613,6 +614,11 @@ export default function ConsumptionKwh() {
             </div>
           )}
         </div>
+      </AnimatedSection>
+
+      {/* 7 derniers jours vs l'an dernier */}
+      <AnimatedSection isVisible={hasDataInCache || allLoadingComplete} delay={150}>
+        <Last7DaysComparison consumptionData={consumptionData} />
       </AnimatedSection>
 
       {/* Charts Section - Annual Curve */}
