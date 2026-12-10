@@ -93,10 +93,10 @@ interface SyncInfo {
  */
 const LABEL_TO_SYNC_TYPE: Record<string, string> = {
   'Consommation journalière': 'consumption_daily',
-  'Consommation détaillée': 'consumption_detail',
+  'Consommation détaillée': 'consumption_detailed',
   'Production journalière': 'production_daily',
-  'Production détaillée': 'production_detail',
-  'Puissance maximale': 'max_power',
+  'Production détaillée': 'production_detailed',
+  'Puissance maximale': 'max_power_daily',
 }
 
 function buildSyncInfo(
