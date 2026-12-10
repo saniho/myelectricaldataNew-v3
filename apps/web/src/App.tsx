@@ -55,6 +55,7 @@ const Preferences = lazy(() => import('./pages/Preferences'))
 const MQTT = lazy(() => import('./pages/MQTT'))
 const VictoriaMetrics = lazy(() => import('./pages/VictoriaMetrics'))
 const Logs = lazy(() => import('./pages/Logs'))
+const Sante = lazy(() => import('./pages/Sante'))
 
 // Loading fallback for lazy-loaded pages
 function PageLoader() {
@@ -470,6 +471,18 @@ function App() {
                 <Layout>
                   <Suspense fallback={<PageLoader />}>
                     <Logs />
+                  </Suspense>
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/sante"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <Suspense fallback={<PageLoader />}>
+                    <Sante />
                   </Suspense>
                 </Layout>
               </ProtectedRoute>

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { Home, LogOut, Sun, Heart, Shield, Calculator, Users, Menu, X, Calendar, CalendarDays, ChevronLeft, ChevronRight, HelpCircle, UserCircle, Zap, TrendingUp, Trash2, Scale, ChevronDown, Euro, Activity, Database, Radio, ExternalLink, SlidersHorizontal, FileText } from 'lucide-react'
+import { Home, LogOut, Sun, Heart, Shield, ShieldCheck, Calculator, Users, Menu, X, Calendar, CalendarDays, ChevronLeft, ChevronRight, HelpCircle, UserCircle, Zap, TrendingUp, Trash2, Scale, ChevronDown, Euro, Activity, Database, Radio, ExternalLink, SlidersHorizontal, FileText } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useAppMode } from '@/hooks/useAppMode'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -517,18 +517,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   <Database size={20} className="flex-shrink-0" />
                   {!sidebarCollapsed && <span className="font-medium">VictoriaMetrics</span>}
                 </Link>
-                <Link
-                  to="/logs"
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                    location.pathname === '/logs'
-                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                  }`}
-                  title={sidebarCollapsed ? 'Logs des APIs' : ''}
-                >
-                  <FileText size={20} className="flex-shrink-0" />
-                  {!sidebarCollapsed && <span className="font-medium">Logs</span>}
-                </Link>
               </>
             )}
           </div>
@@ -613,6 +601,54 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               >
                 <SlidersHorizontal size={20} className="flex-shrink-0" />
                 {!sidebarCollapsed && <span className="font-medium">Préférences</span>}
+              </Link>
+            )}
+
+            {/* Santé link - Client mode only */}
+            {isClientMode && (
+              <Link
+                to="/sante"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
+                  location.pathname === '/sante'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+                title={sidebarCollapsed ? 'Santé' : ''}
+              >
+                <Activity size={20} className="flex-shrink-0" />
+                {!sidebarCollapsed && <span className="font-medium">Santé</span>}
+              </Link>
+            )}
+
+            {/* Diagnostic link - Client mode only */}
+            {isClientMode && (
+              <Link
+                to="/diagnostic"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
+                  location.pathname === '/diagnostic'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+                title={sidebarCollapsed ? 'Diagnostic' : ''}
+              >
+                <ShieldCheck size={20} className="flex-shrink-0" />
+                {!sidebarCollapsed && <span className="font-medium">Diagnostic</span>}
+              </Link>
+            )}
+
+            {/* Logs des APIs link - Client mode only */}
+            {isClientMode && (
+              <Link
+                to="/logs"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
+                  location.pathname === '/logs'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+                title={sidebarCollapsed ? 'Logs des APIs' : ''}
+              >
+                <FileText size={20} className="flex-shrink-0" />
+                {!sidebarCollapsed && <span className="font-medium">Logs</span>}
               </Link>
             )}
 
@@ -876,18 +912,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                   <Database size={20} />
                   <span className="font-medium">VictoriaMetrics</span>
                 </Link>
-                <Link
-                  to="/logs"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                    location.pathname === '/logs'
-                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                  }`}
-                >
-                  <FileText size={20} />
-                  <span className="font-medium">Logs</span>
-                </Link>
               </>
             )}
           </div>
@@ -931,6 +955,54 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             >
               <SlidersHorizontal size={20} />
               <span className="font-medium">Préférences</span>
+            </Link>
+          )}
+
+          {/* Santé link - Client mode only */}
+          {isClientMode && (
+            <Link
+              to="/sante"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
+                location.pathname === '/sante'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                  : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+              }`}
+            >
+              <Activity size={20} />
+              <span className="font-medium">Santé</span>
+            </Link>
+          )}
+
+          {/* Diagnostic link - Client mode only */}
+          {isClientMode && (
+            <Link
+              to="/diagnostic"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
+                location.pathname === '/diagnostic'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                  : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+              }`}
+            >
+              <ShieldCheck size={20} />
+              <span className="font-medium">Diagnostic</span>
+            </Link>
+          )}
+
+          {/* Logs des APIs link - Client mode only */}
+          {isClientMode && (
+            <Link
+              to="/logs"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
+                location.pathname === '/logs'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                  : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+              }`}
+            >
+              <FileText size={20} />
+              <span className="font-medium">Logs</span>
             </Link>
           )}
 
