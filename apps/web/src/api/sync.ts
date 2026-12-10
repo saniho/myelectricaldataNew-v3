@@ -11,7 +11,7 @@ interface SyncPdlResult {
   action: 'created' | 'updated'
 }
 
-interface SyncStatus {
+export interface SyncStatus {
   usage_point_id: string
   sync_types: Record<string, {
     status: string
@@ -22,6 +22,22 @@ interface SyncStatus {
     total_records: number
     error_message: string | null
   }>
+}
+
+/** Bilan du dernier passage du scheduler de synchro (MED-153) */
+export interface SyncScheduledRun {
+  started_at: string
+  finished_at: string | null
+  success: boolean
+  error: string | null
+}
+
+/** Réponse brute de /sync/status (non enveloppée dans { success, data }) */
+export interface SyncStatusResponse {
+  pdls: SyncStatus[]
+  count: number
+  next_scheduled_sync_at: string | null
+  last_scheduled_sync: SyncScheduledRun | null
 }
 
 interface EnergySyncResult {
@@ -104,16 +120,22 @@ export const syncApi = {
     apiClient.post<{ status: string; usage_point_id: string; message: string }>(`sync/trigger/${usagePointId}`),
 
   /**
-   * Get sync status for all PDLs
+   * Get sync status for all PDLs.
+   * Le backend renvoie directement { pdls, count, next_scheduled_sync_at, last_scheduled_sync },
+   * sans l'enveloppe { success, data } : on caste pour garder le contrat réel.
    */
-  getStatus: () =>
-    apiClient.get<{ pdls: SyncStatus[]; count: number }>('sync/status'),
+  getStatus: async () => {
+    const response = await apiClient.get<SyncStatusResponse>('sync/status')
+    return response as unknown as SyncStatusResponse
+  },
 
   /**
-   * Get sync status for a specific PDL
+   * Get sync status for a specific PDL (réponse brute, sans enveloppe)
    */
-  getStatusPdl: (usagePointId: string) =>
-    apiClient.get<SyncStatus>(`sync/status/${usagePointId}`),
+  getStatusPdl: async (usagePointId: string) => {
+    const response = await apiClient.get<SyncStatus>(`sync/status/${usagePointId}`)
+    return response as unknown as SyncStatus
+  },
 
   /**
    * Sync energy providers and offers from remote gateway (background)

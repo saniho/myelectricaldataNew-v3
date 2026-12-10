@@ -158,7 +158,7 @@ export default function Logs() {
         setError(statusResponse.error?.message || 'Impossible de lire le statut des APIs')
       }
 
-      const pdls = syncRaw?.data?.pdls ?? []
+      const pdls = syncRaw?.pdls ?? []
       setSyncInfo(buildSyncInfo(pdls))
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erreur réseau'

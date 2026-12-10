@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Activity,
+  AlertTriangle,
+  CheckCircle2,
+  CircleSlash,
   Clock,
   Database,
   RefreshCw,
-  ShieldCheck,
   Server,
+  ShieldCheck,
+  XCircle,
 } from 'lucide-react'
 import { apiClient } from '@/api/client'
-import { syncApi } from '@/api/sync'
+import { pdlApi } from '@/api/pdl'
+import { syncApi, type SyncScheduledRun, type SyncStatus } from '@/api/sync'
 
 /**
  * Page « Santé » : état global du système (mode client).
  *
  * Affiche d'un coup d'œil ce qui est OK ou NOK :
- * - répond du backend (/ping)
- * - état du scheduler de synchro (via /sync/status)
- * - prochain appel par PDL / type de donnée
+ * - réponse du backend (/ping)
+ * - planificateur de synchro (prochain passage + bilan du dernier, via /sync/status)
+ * - PDL configurés (via /pdl) et prochain appel par PDL / type de donnée
  *
  * Route: /sante
  */
@@ -32,12 +37,20 @@ function statusColor(s: HealthStatus): string {
   }
 }
 
+function StatusIcon({ status }: { status: HealthStatus }) {
+  if (status === 'ok') return <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+  if (status === 'degraded') return <AlertTriangle className="w-5 h-5 text-amber-500" />
+  if (status === 'error') return <XCircle className="w-5 h-5 text-red-500" />
+  return <CircleSlash className="w-5 h-5 text-gray-400" />
+}
+
 function formatRelative(iso: string | null): string {
   if (!iso) return '—'
   const date = new Date(iso)
   const diff = Date.now() - date.getTime()
   if (Number.isNaN(diff)) return '—'
   const min = Math.floor(diff / 60000)
+  if (min < 0) return `dans ${Math.abs(min)} min`
   if (min < 1) return "à l'instant"
   if (min < 60) return `il y a ${min} min`
   const hours = Math.floor(min / 60)
@@ -47,20 +60,27 @@ function formatRelative(iso: string | null): string {
   return date.toLocaleDateString('fr-FR')
 }
 
+function formatAbsolute(iso: string | null): string {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString('fr-FR')
+}
+
+interface ConfiguredPdl {
+  usage_point_id: string
+  name?: string | null
+}
+
 export default function Sante() {
   const [backend, setBackend] = useState<HealthStatus>('unknown')
   const [backendMsg, setBackendMsg] = useState<string>('')
   const [scheduler, setScheduler] = useState<HealthStatus>('unknown')
   const [schedulerMsg, setSchedulerMsg] = useState<string>('')
-  const [syncInfo, setSyncInfo] = useState<Array<{
-    usage_point_id: string
-    sync_types: Record<string, {
-      status: string
-      last_sync_at: string | null
-      next_sync_at: string | null
-      error_message: string | null
-    }>
-  }>>([])
+  const [nextScheduledAt, setNextScheduledAt] = useState<string | null>(null)
+  const [lastRun, setLastRun] = useState<SyncScheduledRun | null>(null)
+  const [pdls, setPdls] = useState<ConfiguredPdl[]>([])
+  const [syncInfo, setSyncInfo] = useState<SyncStatus[]>([])
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
@@ -85,38 +105,41 @@ export default function Sante() {
         setBackendMsg('Backend non joignable')
       }
 
-      // 2. État du scheduler via /sync/status
+      // 2. PDL configurés (source indépendante des statuts de synchro)
+      try {
+        const pdlResponse = await pdlApi.list()
+        const list = (pdlResponse.data ?? []) as Array<{ usage_point_id: string; name?: string | null }>
+        setPdls(list)
+      } catch {
+        setPdls([])
+      }
+
+      // 3. État du scheduler et statuts de synchro (réponse brute, sans { success, data })
       try {
         const sync = await syncApi.getStatus()
-        const pdls = sync.data?.pdls ?? []
-        setSyncInfo(pdls)
+        const statuses = sync.pdls ?? []
+        setSyncInfo(statuses)
+        setNextScheduledAt(sync.next_scheduled_sync_at ?? null)
+        setLastRun(sync.last_scheduled_sync ?? null)
 
-        if (pdls.length === 0) {
+        if (sync.last_scheduled_sync && !sync.last_scheduled_sync.success) {
           setScheduler('degraded')
-          setSchedulerMsg('Aucun PDL configuré')
+          setSchedulerMsg(
+            `Dernier passage en échec : ${sync.last_scheduled_sync.error || 'sans détail'}`
+          )
+        } else if (sync.next_scheduled_sync_at) {
+          setScheduler('ok')
+          setSchedulerMsg('Prochain passage planifié')
         } else {
-          // Le scheduler est considéré OK s'il a déjà planifié au moins un prochain appel
-          const hasNextSync = pdls.some(
-            (p) => Object.values(p.sync_types ?? {}).some((s) => s.next_sync_at)
-          )
-          const hasError = pdls.some(
-            (p) => Object.values(p.sync_types ?? {}).some((s) => s.error_message)
-          )
-          if (hasError) {
-            setScheduler('degraded')
-            setSchedulerMsg('Scheduler actif, au moins une erreur de synchro')
-          } else if (hasNextSync) {
-            setScheduler('ok')
-            setSchedulerMsg('Scheduler actif, prochains appels planifiés')
-          } else {
-            setScheduler('degraded')
-            setSchedulerMsg('Scheduler actif, aucun prochain appel encore planifié')
-          }
+          setScheduler('degraded')
+          setSchedulerMsg('Aucun prochain passage planifié')
         }
       } catch {
         setScheduler('error')
         setSchedulerMsg('Impossible de lire le statut de synchro')
         setSyncInfo([])
+        setNextScheduledAt(null)
+        setLastRun(null)
       }
     } finally {
       setLoading(false)
@@ -126,6 +149,12 @@ export default function Sante() {
   useEffect(() => {
     load()
   }, [load])
+
+  // Lignes du tableau : statuts de synchro + PDL configurés sans statut encore créé.
+  const syncPdlIds = new Set(syncInfo.map((s) => s.usage_point_id))
+  const missingPdls = pdls.filter((p) => !syncPdlIds.has(p.usage_point_id))
+  const rowCount =
+    syncInfo.reduce((acc, s) => acc + Object.keys(s.sync_types ?? {}).length, 0) + missingPdls.length
 
   return (
     <div className="space-y-6">
@@ -141,9 +170,7 @@ export default function Sante() {
 
       {/* Cartes de statut */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div
-          className={`rounded-lg border p-4 ${statusColor(backend)}`}
-        >
+        <div className={`rounded-lg border p-4 ${statusColor(backend)}`}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-900 dark:text-white">Backend API</p>
@@ -153,15 +180,20 @@ export default function Sante() {
           </div>
         </div>
 
-        <div
-          className={`rounded-lg border p-4 ${statusColor(scheduler)}`}
-        >
-          <div className="flex items-center justify-between">
-            <div>
+        <div className={`rounded-lg border p-4 ${statusColor(scheduler)}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <p className="text-sm font-medium text-gray-900 dark:text-white">Scheduler de synchro</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{schedulerMsg}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 truncate" title={schedulerMsg}>
+                {schedulerMsg}
+              </p>
+              {nextScheduledAt && (
+                <p className="text-xs text-gray-600 dark:text-gray-300 mt-1" title={formatAbsolute(nextScheduledAt)}>
+                  Prochain : {formatRelative(nextScheduledAt)}
+                </p>
+              )}
             </div>
-            <Server size={24} className="text-gray-500 dark:text-gray-400" />
+            <StatusIcon status={scheduler} />
           </div>
         </div>
 
@@ -169,12 +201,31 @@ export default function Sante() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-900 dark:text-white">PDL configurés</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{syncInfo.length}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{pdls.length}</p>
             </div>
             <Database size={24} className="text-gray-500 dark:text-gray-400" />
           </div>
         </div>
       </div>
+
+      {/* Dernier passage du scheduler */}
+      {lastRun && (
+        <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+          <p className="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-2">
+            <Server size={16} /> Dernier passage du scheduler
+          </p>
+          <div className="mt-2 text-xs text-gray-600 dark:text-gray-300 flex flex-wrap gap-x-6 gap-y-1">
+            <span title={formatAbsolute(lastRun.started_at)}>Démarré : {formatRelative(lastRun.started_at)}</span>
+            {lastRun.finished_at && (
+              <span title={formatAbsolute(lastRun.finished_at)}>Terminé : {formatRelative(lastRun.finished_at)}</span>
+            )}
+            <span className={lastRun.success ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
+              {lastRun.success ? 'Succès' : 'Échec'}
+            </span>
+            {lastRun.error && <span className="text-red-500 dark:text-red-400">{lastRun.error}</span>}
+          </div>
+        </div>
+      )}
 
       {/* Détail par PDL */}
       <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
@@ -195,7 +246,7 @@ export default function Sante() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-              {loading && syncInfo.length === 0 && (
+              {loading && rowCount === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-gray-500 dark:text-gray-400">
                     <RefreshCw className="w-5 h-5 animate-spin inline mr-2" />
@@ -203,7 +254,7 @@ export default function Sante() {
                   </td>
                 </tr>
               )}
-              {syncInfo.length === 0 && !loading && (
+              {!loading && rowCount === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-gray-500 dark:text-gray-400">
                     Aucun PDL trouvé.
@@ -222,9 +273,9 @@ export default function Sante() {
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
-                          info.status?.includes('ok') || info.status?.includes('success')
+                          info.status === 'success'
                             ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                            : info.status?.includes('error') || info.status?.includes('failed')
+                            : info.status === 'failed'
                               ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
                               : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
                         }`}
@@ -232,7 +283,7 @@ export default function Sante() {
                         {info.status || '—'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400">
+                    <td className="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400" title={formatAbsolute(info.next_sync_at)}>
                       {info.next_sync_at ? formatRelative(info.next_sync_at) : '—'}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
@@ -247,6 +298,22 @@ export default function Sante() {
                   </tr>
                 ))
               )}
+              {missingPdls.map((pdl) => (
+                <tr key={pdl.usage_point_id}>
+                  <td className="px-4 py-3 whitespace-nowrap text-gray-900 dark:text-white">
+                    {pdl.usage_point_id}
+                    {pdl.name && <span className="ml-2 text-xs text-gray-400">{pdl.name}</span>}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-gray-500 dark:text-gray-400">—</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                      jamais synchronisé
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-gray-400">—</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-gray-400">—</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
