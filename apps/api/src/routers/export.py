@@ -676,9 +676,8 @@ async def reinject_export_values(
 
     from ..services.exporters.mqtt import MQTTExporter
 
-    exporter = MQTTExporter(config.config)
-
     try:
+        exporter = MQTTExporter(config.config)
         reinject_result = await exporter.reinject_values(
             db,
             usage_point_id=payload.usage_point_id,
