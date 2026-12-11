@@ -128,6 +128,36 @@ export interface ExportRunResponse {
   status: string
 }
 
+/** Granularité des valeurs réinjectées : quotidien ou points de 30 minutes */
+export type ReinjectGranularity = 'daily' | 'detailed'
+
+/** Type de valeurs réinjectées */
+export type ReinjectDataType = 'consumption' | 'production'
+
+export interface ReinjectRequest {
+  usage_point_id: string
+  granularity: ReinjectGranularity
+  data_type: ReinjectDataType
+  /** Date de début incluse (YYYY-MM-DD) */
+  start_date: string
+  /** Date de fin incluse (YYYY-MM-DD) */
+  end_date: string
+}
+
+export interface ReinjectResult {
+  success: boolean
+  message: string
+  /** Nombre de valeurs publiées sur le broker (0 = rien en base sur la période) */
+  published: number
+  topic?: string
+  usage_point_id?: string
+  data_type?: ReinjectDataType
+  granularity?: ReinjectGranularity
+  start_date?: string
+  end_date?: string
+  timestamp?: string
+}
+
 export interface ExportMetric {
   // Communs
   category: string
@@ -301,6 +331,16 @@ export const exportApi = {
    */
   runExport: (configId: string) => {
     return apiClient.post<ExportRunResponse>(`/export/configs/${configId}/run`)
+  },
+
+  /**
+   * Réinjecte ponctuellement des valeurs déjà synchronisées vers le broker MQTT
+   *
+   * Relit en base les valeurs d'un PDL, d'une granularité et d'une période, puis
+   * les republie : action manuelle, aucun export planifié n'est déclenché.
+   */
+  reinject: (configId: string, data: ReinjectRequest) => {
+    return apiClient.post<ReinjectResult>(`/export/configs/${configId}/reinject`, data)
   },
 
   /**

@@ -7,6 +7,7 @@ Only available when CLIENT_MODE is enabled.
 import asyncio
 import json
 import logging
+from datetime import date
 from typing import Any, AsyncGenerator, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -127,6 +128,22 @@ class ExportConfigUpdate(BaseModel):
     export_production: Optional[bool] = None
     export_detailed: Optional[bool] = None
     export_interval_minutes: Optional[int] = Field(default=None, ge=15, description="Auto-export interval in minutes (min 15, null = manual only)")
+
+
+class ExportReinjectRequest(BaseModel):
+    """Schéma de la réinjection ponctuelle de valeurs vers un export"""
+
+    usage_point_id: str = Field(..., min_length=1, max_length=14, description="PDL à réinjecter")
+    granularity: Literal["daily", "detailed"] = Field(
+        ...,
+        description="Granularité des valeurs : daily = 1 point/jour, detailed = points de 30 minutes",
+    )
+    data_type: Literal["consumption", "production"] = Field(
+        default="consumption",
+        description="Type de valeurs à réinjecter (consommation ou production)",
+    )
+    start_date: date = Field(..., description="Date de début incluse (YYYY-MM-DD)")
+    end_date: date = Field(..., description="Date de fin incluse (YYYY-MM-DD)")
 
 
 class ExportConfigResponse(BaseModel):
@@ -612,6 +629,82 @@ async def run_export(
             "message": f"Unknown export type: {config.export_type}",
             "status": "failed",
         },
+    }
+
+
+@router.post("/configs/{config_id}/reinject")
+async def reinject_export_values(
+    config_id: str,
+    payload: ExportReinjectRequest,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Réinjecte ponctuellement des valeurs déjà synchronisées vers l'export MQTT
+
+    Action manuelle (bouton « Réinjecter » de l'écran MQTT) : relit les valeurs
+    stockées en base pour un PDL, une granularité et une période, puis les republie
+    sur le broker. Contrairement à `/run`, aucun export planifié n'est déclenché.
+
+    Args:
+        config_id: Export configuration ID
+        payload: PDL, granularité, type de valeurs et période
+
+    Returns:
+        Résultat avec le nombre de valeurs publiées et le topic utilisé
+    """
+    stmt = select(ExportConfig).where(ExportConfig.id == config_id)
+    result = await db.execute(stmt)
+    config = result.scalar_one_or_none()
+
+    if not config:
+        raise HTTPException(status_code=404, detail="Export configuration not found")
+
+    if config.export_type != ExportType.MQTT:
+        raise HTTPException(status_code=400, detail="La réinjection n'est supportée que pour les exports MQTT")
+
+    if payload.end_date < payload.start_date:
+        raise HTTPException(status_code=400, detail="La date de fin doit être postérieure à la date de début")
+
+    if (payload.end_date - payload.start_date).days > 400:
+        raise HTTPException(status_code=400, detail="Période trop longue : 400 jours maximum")
+
+    # Le PDL doit exister dans l'installation
+    from ..models.pdl import PDL
+
+    pdl_result = await db.execute(select(PDL).where(PDL.usage_point_id == payload.usage_point_id))
+    if not pdl_result.scalar_one_or_none():
+        raise HTTPException(status_code=404, detail="Point de livraison introuvable")
+
+    from ..services.exporters.mqtt import MQTTExporter
+
+    exporter = MQTTExporter(config.config)
+
+    try:
+        reinject_result = await exporter.reinject_values(
+            db,
+            usage_point_id=payload.usage_point_id,
+            granularity=payload.granularity,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            data_type=payload.data_type,
+        )
+    except Exception as e:
+        logger.error(f"[EXPORT] Reinjection failed for {config.name}: {e}")
+        return {
+            "success": True,
+            "data": {
+                "success": False,
+                "message": f"Échec de la réinjection : {str(e)}",
+                "published": 0,
+            },
+        }
+
+    logger.info(
+        f"[EXPORT] Reinjected {reinject_result['published']} values "
+        f"({payload.data_type}/{payload.granularity}) for {payload.usage_point_id}"
+    )
+    return {
+        "success": True,
+        "data": reinject_result,
     }
 
 

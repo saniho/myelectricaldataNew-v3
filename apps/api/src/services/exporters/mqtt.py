@@ -5,11 +5,12 @@ Unlike the Home Assistant exporter, this uses simple topic-based publishing
 without the HA-specific discovery protocol.
 
 Topic structure:
-    {topic_prefix}/{pdl}/consumption/daily
-    {topic_prefix}/{pdl}/consumption/detailed
     {topic_prefix}/{pdl}/consumption/stats   (+ {yesterday,this_week,this_month,this_year}_{hp,hc}_kwh
                                               pour un contrat à heures creuses avec données détaillées)
-    {topic_prefix}/{pdl}/production/daily
+    {topic_prefix}/{pdl}/production/stats
+    {topic_prefix}/{pdl}/power/stats
+    {topic_prefix}/{pdl}/{consumption|production}/{daily|detailed}   (réinjection ponctuelle,
+                                              voir reinject_values : valeurs relues en base)
     {topic_prefix}/tempo/today
     {topic_prefix}/tempo/tomorrow
     {topic_prefix}/zen_flex/today       (EDF Zen Flex : ECO, SOBRIETE, BONUS ou UNKNOWN)
@@ -175,6 +176,112 @@ class MQTTExporter(BaseExporter):
 
         logger.info(f"[MQTT] Published {len(data)} {granularity} production records for {usage_point_id}")
         return len(data)
+
+    async def reinject_values(
+        self,
+        db: AsyncSession,
+        usage_point_id: str,
+        granularity: str,
+        start_date: date,
+        end_date: date,
+        data_type: str = "consumption",
+    ) -> dict[str, Any]:
+        """Réinjecte ponctuellement des valeurs déjà synchronisées vers le broker
+
+        Lit les enregistrements stockés en base pour un PDL, une granularité et une
+        période, puis publie **un seul message** sur le topic de la granularité :
+        avec le flag retain, le broker ne conserve que le dernier message par topic,
+        plusieurs messages successifs écraserait les précédents.
+
+        Args:
+            db: Session de base
+            usage_point_id: PDL
+            granularity: 'daily' (1 point/jour) ou 'detailed' (points 30 min)
+            start_date: Date de début incluse
+            end_date: Date de fin incluse
+            data_type: 'consumption' ou 'production'
+
+        Returns:
+            Résultat JSON sérialisable : valeurs publiées, topic, période
+
+        Raises:
+            ValueError: granularité, type ou période invalide
+        """
+        from ...models.client_mode import ConsumptionData, DataGranularity, ProductionData
+
+        if granularity not in ("daily", "detailed"):
+            raise ValueError(f"Granularité inconnue: {granularity}")
+        if data_type not in ("consumption", "production"):
+            raise ValueError(f"Type de données inconnu: {data_type}")
+        if end_date < start_date:
+            raise ValueError("La date de fin doit être postérieure à la date de début")
+
+        model = ConsumptionData if data_type == "consumption" else ProductionData
+        stmt = (
+            select(model)
+            .where(
+                model.usage_point_id == usage_point_id,
+                model.granularity == DataGranularity(granularity),
+                model.date >= start_date,
+                model.date <= end_date,
+            )
+            .order_by(model.date, model.interval_start)
+        )
+        rows = (await db.execute(stmt)).scalars().all()
+
+        records = [
+            {
+                "date": (
+                    f"{row.date.isoformat()}T{row.interval_start}:00"
+                    if row.interval_start
+                    else row.date.isoformat()
+                ),
+                "value": row.value,
+            }
+            for row in rows
+        ]
+
+        topic = f"{self.topic_prefix}/{usage_point_id}/{data_type}/{granularity}"
+        result: dict[str, Any] = {
+            "success": True,
+            "published": len(records),
+            "topic": topic,
+            "usage_point_id": usage_point_id,
+            "data_type": data_type,
+            "granularity": granularity,
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+            "timestamp": datetime.now().isoformat(),
+        }
+
+        if not records:
+            result["message"] = (
+                f"Aucune valeur {data_type} {granularity} en base entre "
+                f"{start_date.isoformat()} et {end_date.isoformat()}"
+            )
+            logger.warning(f"[MQTT] Reinjection without data: {result['message']}")
+            return result
+
+        payload = json.dumps({
+            "pdl": usage_point_id,
+            "data_type": data_type,
+            "granularity": granularity,
+            "records": len(records),
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+            "data": records,
+            "timestamp": result["timestamp"],
+        })
+
+        async with await self._get_mqtt_client() as client:
+            await client.publish(topic, payload=payload, qos=self.qos, retain=self.retain)
+
+        result["message"] = f"{len(records)} valeur(s) réinjectée(s) sur {topic}"
+        logger.info(
+            f"[MQTT] Reinjected {len(records)} {granularity} {data_type} records "
+            f"for {usage_point_id} ({start_date.isoformat()} → {end_date.isoformat()})"
+        )
+        return result
 
     async def run_full_export(
         self,

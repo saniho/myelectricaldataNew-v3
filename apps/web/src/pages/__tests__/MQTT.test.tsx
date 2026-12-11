@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { exportApi } from '@/api/export'
 import type { ExportConfig, MQTTConfig } from '@/api/export'
+import { pdlApi } from '@/api/pdl'
 import MQTT from '../MQTT'
 
 vi.mock('@/api/export', () => ({
@@ -13,9 +14,11 @@ vi.mock('@/api/export', () => ({
     createConfig: vi.fn(),
     testConfig: vi.fn(),
     runExport: vi.fn(),
+    reinject: vi.fn(),
     readMetrics: vi.fn(),
   },
 }))
+vi.mock('@/api/pdl', () => ({ pdlApi: { list: vi.fn() } }))
 vi.mock('@/stores/notificationStore', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mqttConfig: MQTTConfig = {
@@ -30,6 +33,9 @@ const config: ExportConfig = {
 
 const TIMESTAMP = '2026-12-04T00:00:00Z'
 const ok = <T,>(data: T) => ({ success: true as const, data, timestamp: TIMESTAMP })
+
+const PDL = '09764109908394'
+const pdl = { id: 'pdl-1', usage_point_id: PDL, name: 'Maison', created_at: TIMESTAMP, is_active: true }
 
 function afficherPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -59,6 +65,10 @@ beforeEach(() => {
   vi.mocked(exportApi.getConfig).mockResolvedValue(ok(config))
   vi.mocked(exportApi.updateConfig).mockResolvedValue(ok({ id: config.id, name: 'MQTT', export_type: 'mqtt', is_enabled: true, message: 'OK' }))
   vi.mocked(exportApi.createConfig).mockResolvedValue(ok({ id: config.id, name: 'MQTT', export_type: 'mqtt', is_enabled: true, message: 'OK' }))
+  vi.mocked(exportApi.reinject).mockResolvedValue(
+    ok({ success: true, message: '3 valeur(s) réinjectée(s)', published: 3 })
+  )
+  vi.mocked(pdlApi.list).mockResolvedValue(ok([pdl]))
 })
 
 function avecConfigurationExistante() {
@@ -132,5 +142,48 @@ describe('Configuration MQTT', () => {
     const [corps] = vi.mocked(exportApi.createConfig).mock.calls[0]
     expect(corps).toEqual(expect.objectContaining({ name: 'MQTT', export_type: 'mqtt', config: expect.objectContaining({ broker: 'broker.local' }) }))
     verifierOptionsAbsentes(corps)
+  })
+})
+
+describe('Réinjection de valeurs', () => {
+  it('publie la période choisie sur le broker sans export planifié', async () => {
+    avecConfigurationExistante()
+    afficherPage()
+
+    const bouton = await screen.findByRole('button', { name: 'Réinjecter' })
+    await waitFor(() => expect(bouton).toBeEnabled())
+
+    fireEvent.change(screen.getByLabelText('Point de livraison'), { target: { value: PDL } })
+    fireEvent.change(screen.getByLabelText('Type de valeurs'), { target: { value: 'production' } })
+    fireEvent.change(screen.getByLabelText('Granularité'), { target: { value: 'detailed' } })
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-01' } })
+    fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2026-12-03' } })
+    fireEvent.click(bouton)
+
+    await waitFor(() => expect(exportApi.reinject).toHaveBeenCalledTimes(1))
+    const [id, corps] = vi.mocked(exportApi.reinject).mock.calls[0]
+    expect(id).toBe(config.id)
+    expect(corps).toEqual({
+      usage_point_id: PDL,
+      data_type: 'production',
+      granularity: 'detailed',
+      start_date: '2026-12-01',
+      end_date: '2026-12-03',
+    })
+    expect(exportApi.runExport).not.toHaveBeenCalled()
+  })
+
+  it('refuse une période inversée avant tout appel API', async () => {
+    avecConfigurationExistante()
+    afficherPage()
+
+    const bouton = await screen.findByRole('button', { name: 'Réinjecter' })
+    await waitFor(() => expect(bouton).toBeEnabled())
+
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-03' } })
+    fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2026-12-01' } })
+    fireEvent.click(bouton)
+
+    expect(exportApi.reinject).not.toHaveBeenCalled()
   })
 })

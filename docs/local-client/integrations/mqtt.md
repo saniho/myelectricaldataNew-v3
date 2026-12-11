@@ -127,6 +127,23 @@ deux jours n'est connu (`UNKNOWN`) : un message retenu de la veille ne survit pa
 
 `{prefix}/status` publie `{"status": "online", "last_export": "...", "pdls_exported": 2}` à chaque export.
 
+### Réinjection ponctuelle
+
+L'écran **MQTT → Réinjection de valeurs** republie à la demande des valeurs déjà synchronisées,
+sans déclencher d'export planifié : on choisit le point de livraison, le type (consommation ou
+production), la granularité et la période (400 jours maximum par réinjection).
+
+| Topic | Granularité | Payload |
+|-------|-------------|---------|
+| `{prefix}/{pdl}/consumption/daily` | 1 point par jour | `{"pdl", "data_type", "granularity", "records", "start_date", "end_date", "data": [{"date": "2026-12-01", "value": 1200}], "timestamp"}` |
+| `{prefix}/{pdl}/consumption/detailed` | points de 30 min | identique, `date` au format `2026-12-01T00:30:00` |
+| `{prefix}/{pdl}/production/daily` et `.../detailed` | production | mêmes formats |
+
+Les valeurs sont en Wh, triées par date. Un **seul message** est publié par topic et par
+réinjection : avec le flag `retain`, le broker ne conserve que le dernier message reçu sur un
+topic, plusieurs messages successifs écraseraient les précédents. Si rien n'est en base sur la
+période, aucun message n'est publié et l'application l'indique.
+
 ---
 
 ## Home Assistant

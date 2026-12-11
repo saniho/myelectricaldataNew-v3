@@ -14,8 +14,10 @@ import {
   ExportConfigCreate,
   MQTTConfig,
   ExportMetricsData,
+  ReinjectRequest,
 } from '@/api/export'
 import { exportConfigsQueryKey, exportConfigsQueryOptions } from '@/api/exportQueries'
+import { pdlApi } from '@/api/pdl'
 import {
   Radio,
   Save,
@@ -31,13 +33,15 @@ import {
   Wifi,
   Lock,
   MessageSquare,
+  Send,
 } from 'lucide-react'
 import MetricsSection from '@/components/MetricsSection'
 import { getRuntimeDefaults } from '@/utils/runtimeDefaults'
 
 // Topics publies par l'export MQTT (run_full_export de l'API), meme liste que
 // docs/local-client/integrations/mqtt.md. Le quotidien et la courbe de charge
-// ne sont pas publies en MQTT.
+// ne sont pas publies automatiquement : ils ne partent vers le broker que par
+// la reinjection ponctuelle de l'ecran (carte « Reinjection de valeurs »).
 const MQTT_TOPICS: { path: string; note?: string }[] = [
   { path: '<pdl>/consumption/stats', note: 'totaux, + HP/HC si contrat heures creuses' },
   { path: '<pdl>/production/stats' },
@@ -50,6 +54,13 @@ const MQTT_TOPICS: { path: string; note?: string }[] = [
   { path: 'ecowatt/today' },
   { path: 'status' },
 ]
+
+/** Date ISO (YYYY-MM-DD) décalée de `days` jours par rapport à aujourd'hui */
+function isoDaysAgo(days: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() - days)
+  return d.toISOString().slice(0, 10)
+}
 
 export default function MQTT() {
   const runtimeDefaults = getRuntimeDefaults()
@@ -75,8 +86,26 @@ export default function MQTT() {
   const [qos, setQos] = useState(0)
   const [retain, setRetain] = useState(true)
 
+  // Réinjection ponctuelle : valeurs déjà en base → broker (bouton manuel)
+  const [reinjectPdl, setReinjectPdl] = useState('')
+  const [reinjectType, setReinjectType] = useState<'consumption' | 'production'>('consumption')
+  const [reinjectGranularity, setReinjectGranularity] = useState<'daily' | 'detailed'>('daily')
+  const [reinjectStart, setReinjectStart] = useState(() => isoDaysAgo(6))
+  const [reinjectEnd, setReinjectEnd] = useState(() => isoDaysAgo(0))
+
   // Query existing config
   const { data: configsResponse, isLoading } = useQuery(exportConfigsQueryOptions())
+
+  // Query PDLs (liste déroulante de la réinjection)
+  const { data: pdlsResponse } = useQuery({
+    queryKey: ['pdls'],
+    queryFn: () => pdlApi.list(),
+  })
+
+  // En mode client la réponse est un tableau, en mode serveur { success, data }
+  const pdls = Array.isArray(pdlsResponse) ? pdlsResponse : pdlsResponse?.data || []
+  const reinjectPdls = pdls.filter((pdl) => pdl.is_active !== false)
+  const selectedReinjectPdl = reinjectPdl || reinjectPdls[0]?.usage_point_id || ''
 
   // Find existing MQTT config
   const existingConfig = configsResponse?.data?.configs?.find(
@@ -193,6 +222,50 @@ export default function MQTT() {
       toast.error(`Erreur: ${error.message}`)
     },
   })
+
+  const reinjectMutation = useMutation({
+    mutationFn: (request: ReinjectRequest) => {
+      if (!existingConfig) {
+        throw new Error('Aucune configuration MQTT')
+      }
+      return exportApi.reinject(existingConfig.id, request)
+    },
+    onSuccess: (response) => {
+      const result = response.data
+      if (!result?.success) {
+        toast.error(result?.message || 'Échec de la réinjection')
+      } else if (result.published > 0) {
+        toast.success(result.message || `${result.published} valeur(s) réinjectée(s)`)
+      } else {
+        toast.error(result.message || 'Aucune valeur en base sur la période')
+      }
+    },
+    onError: (error: Error) => {
+      toast.error(`Erreur: ${error.message}`)
+    },
+  })
+
+  const handleReinject = () => {
+    if (!selectedReinjectPdl) {
+      toast.error('Veuillez sélectionner un point de livraison')
+      return
+    }
+    if (!reinjectStart || !reinjectEnd) {
+      toast.error('Veuillez indiquer la période à réinjecter')
+      return
+    }
+    if (reinjectEnd < reinjectStart) {
+      toast.error('La date de fin doit être postérieure à la date de début')
+      return
+    }
+    reinjectMutation.mutate({
+      usage_point_id: selectedReinjectPdl,
+      data_type: reinjectType,
+      granularity: reinjectGranularity,
+      start_date: reinjectStart,
+      end_date: reinjectEnd,
+    })
+  }
 
   // Load metrics
   const loadMetrics = async () => {
@@ -603,6 +676,130 @@ export default function MQTT() {
           </div>
         )}
       </div>
+
+      {/* Reinjection ponctuelle : bouton manuel vers le broker */}
+      {existingConfig && !isEditing && (
+        <div className="mt-6 bg-white dark:bg-gray-800 rounded-xl shadow-md border border-gray-300 dark:border-gray-700 p-6">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1 flex items-center gap-2">
+            <Send size={20} className="text-primary-600 dark:text-primary-400" />
+            Réinjection de valeurs
+          </h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+            Republie ponctuellement sur le broker des valeurs déjà synchronisées (point de livraison,
+            période et granularité au choix). Aucun export planifié n'est déclenché.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label
+                htmlFor="reinject-pdl"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
+                Point de livraison
+              </label>
+              <select
+                id="reinject-pdl"
+                value={selectedReinjectPdl}
+                onChange={(e) => setReinjectPdl(e.target.value)}
+                className="w-full px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                {reinjectPdls.length === 0 && <option value="">Aucun point de livraison</option>}
+                {reinjectPdls.map((pdl) => (
+                  <option key={pdl.usage_point_id} value={pdl.usage_point_id}>
+                    {pdl.name || pdl.usage_point_id}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reinject-type"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
+                Type de valeurs
+              </label>
+              <select
+                id="reinject-type"
+                value={reinjectType}
+                onChange={(e) => setReinjectType(e.target.value as 'consumption' | 'production')}
+                className="w-full px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="consumption">Consommation</option>
+                <option value="production">Production</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reinject-granularity"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
+                Granularité
+              </label>
+              <select
+                id="reinject-granularity"
+                value={reinjectGranularity}
+                onChange={(e) => setReinjectGranularity(e.target.value as 'daily' | 'detailed')}
+                className="w-full px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="daily">Quotidien (1 point par jour)</option>
+                <option value="detailed">Détaillé (points de 30 minutes)</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reinject-start"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
+                Du
+              </label>
+              <input
+                type="date"
+                id="reinject-start"
+                value={reinjectStart}
+                onChange={(e) => setReinjectStart(e.target.value)}
+                className="w-full px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="reinject-end"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+              >
+                Au
+              </label>
+              <input
+                type="date"
+                id="reinject-end"
+                value={reinjectEnd}
+                onChange={(e) => setReinjectEnd(e.target.value)}
+                className="w-full px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              onClick={handleReinject}
+              disabled={reinjectMutation.isPending || !selectedReinjectPdl}
+              className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {reinjectMutation.isPending ? (
+                <RefreshCw size={16} className="animate-spin" />
+              ) : (
+                <Send size={16} />
+              )}
+              Réinjecter
+            </button>
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              Période limitée à 400 jours · un seul message conservé (retain) par topic
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Metrics Section - Inline */}
       {existingConfig && existingConfig.is_enabled && (
