@@ -638,11 +638,11 @@ async def reinject_export_values(
     payload: ExportReinjectRequest,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """Réinjecte ponctuellement des valeurs déjà synchronisées vers l'export MQTT
+    """Réinjecte ponctuellement des valeurs déjà synchronisées vers l'export MQTT ou Home Assistant
 
-    Action manuelle (bouton « Réinjecter » de l'écran MQTT) : relit les valeurs
-    stockées en base pour un PDL, une granularité et une période, puis les republie
-    sur le broker. Contrairement à `/run`, aucun export planifié n'est déclenché.
+    Action manuelle (bouton « Réinjecter » des écrans MQTT et Home Assistant) : relit
+    les valeurs stockées en base pour un PDL, une granularité et une période, puis les
+    republie sur le broker. Contrairement à `/run`, aucun export planifié n'est déclenché.
 
     Args:
         config_id: Export configuration ID
@@ -658,8 +658,11 @@ async def reinject_export_values(
     if not config:
         raise HTTPException(status_code=404, detail="Export configuration not found")
 
-    if config.export_type != ExportType.MQTT:
-        raise HTTPException(status_code=400, detail="La réinjection n'est supportée que pour les exports MQTT")
+    if config.export_type not in (ExportType.MQTT, ExportType.HOME_ASSISTANT):
+        raise HTTPException(
+            status_code=400,
+            detail="La réinjection n'est supportée que pour les exports MQTT et Home Assistant",
+        )
 
     if payload.end_date < payload.start_date:
         raise HTTPException(status_code=400, detail="La date de fin doit être postérieure à la date de début")
@@ -674,10 +677,15 @@ async def reinject_export_values(
     if not pdl_result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Point de livraison introuvable")
 
-    from ..services.exporters.mqtt import MQTTExporter
-
     try:
-        exporter = MQTTExporter(config.config)
+        if config.export_type == ExportType.HOME_ASSISTANT:
+            from ..services.exporters.home_assistant import HomeAssistantExporter
+
+            exporter = HomeAssistantExporter(config.config)
+        else:
+            from ..services.exporters.mqtt import MQTTExporter
+
+            exporter = MQTTExporter(config.config)
         reinject_result = await exporter.reinject_values(
             db,
             usage_point_id=payload.usage_point_id,
