@@ -22,6 +22,7 @@ import { EuroCostCards } from './components/EuroCostCards'
 import { EuroYearlyChart } from './components/EuroYearlyChart'
 import { EuroMonthlyBreakdown } from './components/EuroMonthlyBreakdown'
 import { OfferPricingCard } from './components/OfferPricingCard'
+import { OfferComparisonDuel } from './components/OfferComparisonDuel'
 import { InfoBlock } from './components/InfoBlock'
 import { useAllPdls } from '@/hooks/useAllPdls'
 
@@ -211,6 +212,15 @@ export default function ConsumptionEuro() {
     hcHpCalculationTrigger
   })
 
+  // Face à face : coûts de l'offre du PDL avec SES prix, pour l'écart annuel du duel.
+  // Vide tant qu'aucune offre de comparaison n'est choisie (pas de double calcul).
+  const { yearlyCosts: originalYearlyCosts } = useConsumptionEuroCalcs({
+    selectedPDL,
+    selectedPDLDetails,
+    selectedOffer: comparisonOfferWithProvider ? selectedOfferWithProvider : null,
+    hcHpCalculationTrigger
+  })
+
   const hasOffer = !!selectedOfferWithProvider
   const hasCostData = yearlyCosts.length > 0
 
@@ -312,20 +322,45 @@ export default function ConsumptionEuro() {
       )}
 
       {/* Current offer info - Compact at top with expand option */}
-      {hasDataInCache && hasOffer && displayOffer && (
+      {hasDataInCache && hasOffer && displayOffer && selectedOfferWithProvider && (
         <AnimatedSection isVisible={true} delay={0}>
-          <div className="mb-6 relative z-20">
-            <OfferPricingCard
-              selectedOffer={displayOffer}
-              isComparison={!!comparisonOfferId}
-              originalOffer={selectedOfferWithProvider}
-              compatibleOffers={compatibleOffers}
-              providers={providers}
-              onComparisonChange={setComparisonOfferId}
-              comparisonOfferId={comparisonOfferId}
-              defaultExpanded={false}
-              isOfferClosed={!comparisonOfferWithProvider && isSelectedOfferClosed}
-            />
+          <div className="mb-6 relative z-20 space-y-4">
+            {/* L'offre du PDL reste montée pendant toute la comparaison (sa souplesse
+                d'ouverture est conservée au reset) ; face à face, une carte par offre */}
+            <div className={comparisonOfferWithProvider ? 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start' : ''}>
+              <OfferPricingCard
+                selectedOffer={selectedOfferWithProvider}
+                originalOffer={selectedOfferWithProvider}
+                compatibleOffers={compatibleOffers}
+                providers={providers}
+                onComparisonChange={setComparisonOfferId}
+                comparisonOfferId={comparisonOfferId}
+                defaultExpanded={false}
+                isOfferClosed={isSelectedOfferClosed}
+              />
+              {comparisonOfferWithProvider && (
+                <OfferPricingCard
+                  selectedOffer={comparisonOfferWithProvider}
+                  isComparison
+                  originalOffer={selectedOfferWithProvider}
+                  onComparisonChange={setComparisonOfferId}
+                  comparisonOfferId={comparisonOfferId}
+                  defaultExpanded
+                  // Sélecteur masqué sur la carte comparée : retour à l'offre principale via le bandeau
+                  compatibleOffers={[]}
+                />
+              )}
+            </div>
+
+            {/* Écart tarifaire explicite : composant par composant + coût sur 12 mois */}
+            {comparisonOfferWithProvider && (
+              <OfferComparisonDuel
+                originalOffer={selectedOfferWithProvider}
+                comparisonOffer={comparisonOfferWithProvider}
+                originalYearlyCosts={originalYearlyCosts}
+                comparisonYearlyCosts={yearlyCosts}
+              />
+            )}
           </div>
         </AnimatedSection>
       )}
