@@ -20,6 +20,37 @@ import { adminApi } from '@/api/admin'
 import { energyApi } from '@/api/energy'
 import { infoApi } from '@/api/info'
 
+/** Entrée de menu partagée par les sections (libellé, icône, badge éventuel). */
+type MenuLink = { to: string; icon: typeof Home; label: string; hasBadge?: boolean }
+
+/**
+ * Titre de section du menu latéral : regroupe les entrées pour rendre la liste lisible.
+ * En barre réduite (w-16) le libellé n'a pas la place : un séparateur discret le remplace,
+ * pour conserver le regroupement visuel (MED-157 : pas de flyout absolu dans la nav).
+ */
+function SectionTitle({
+  children,
+  collapsed,
+  first = false,
+}: {
+  children: React.ReactNode
+  collapsed: boolean
+  first?: boolean
+}) {
+  if (collapsed) {
+    return first ? null : <div className="my-2 border-t border-gray-300 dark:border-gray-600" aria-hidden="true" />
+  }
+  return (
+    <p
+      className={`px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 ${
+        first ? '' : 'pt-4'
+      }`}
+    >
+      {children}
+    </p>
+  )
+}
+
 export default function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth()
   const { canAccessAdmin, hasPermission } = usePermissions()
@@ -103,19 +134,110 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     }
   }, [location.pathname])
 
-  // Menu items - differ based on app mode
-  // serverOnly: true = visible uniquement en mode serveur
-  const menuItems = [
-    { to: '/dashboard', icon: Home, label: 'Tableau de bord' },
+  // Sections du menu latéral : regroupées pour la lisibilité (ordre figé dans
+  // docs/specs/pages/_menu.md). « Tableau de bord » et « Consommation » sont rendus
+  // à part (lien direct et sous-menu déroulant), le reste suit les sections ci-dessous.
+  const dataItems: MenuLink[] = [
     { to: '/production', icon: Sun, label: 'Production' },
     { to: '/balance', icon: Scale, label: 'Bilan' },
-    { to: '/simulator', icon: Calculator, label: 'Simulateur', serverOnly: true },
-    { to: '/contribute', icon: Users, label: 'Contribuer', serverOnly: true, hasBadge: true },
+  ]
+
+  // Mode serveur uniquement : comparateur d'offres et contributions communautaires
+  const serviceItems: MenuLink[] = [
+    { to: '/simulator', icon: Calculator, label: 'Simulateur' },
+    { to: '/contribute', icon: Users, label: 'Contribuer', hasBadge: true },
+  ]
+
+  const offerItems: MenuLink[] = [
     { to: '/tempo', icon: Calendar, label: 'Tempo' },
     { to: '/zen-flex', icon: CalendarDays, label: 'Zen Flex' },
     { to: '/ecowatt', icon: Zap, label: 'EcoWatt' },
     { to: '/france', icon: Activity, label: 'France' },
   ]
+
+  // Mode client uniquement : exports vers les automatisations domestiques
+  const exportItems: MenuLink[] = [
+    { to: '/home-assistant', icon: Home, label: 'Home Assistant' },
+    { to: '/mqtt', icon: Radio, label: 'MQTT' },
+    { to: '/victoriametrics', icon: Database, label: 'VictoriaMetrics' },
+  ]
+
+  // Mode client uniquement : réglages et diagnostic (ex-actions du bas)
+  const systemItems: MenuLink[] = [
+    { to: '/preferences', icon: SlidersHorizontal, label: 'Préférences' },
+    { to: '/sante', icon: Activity, label: 'Santé' },
+    { to: '/api-test', icon: FlaskConical, label: 'Test API' },
+    { to: '/diagnostic', icon: ShieldCheck, label: 'Diagnostic' },
+    { to: '/logs', icon: FileText, label: 'Logs' },
+  ]
+
+  /** Page courante d'un élément de section (Contribuer englobe ses sous-routes). */
+  const itemActive = (item: MenuLink) =>
+    item.to === '/contribute' ? location.pathname.startsWith('/contribute') : location.pathname === item.to
+
+  /** Badge de compteur (contributions non lues), replié sur l'icône, en ligne dans la barre dépliée. */
+  const itemBadge = (item: MenuLink, inline: boolean) => {
+    if (!item.hasBadge || unreadContributionsCount <= 0) return null
+    return inline ? (
+      <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-orange-500 px-1.5 text-xs font-bold text-white">
+        {unreadContributionsCount > 99 ? '99+' : unreadContributionsCount}
+      </span>
+    ) : (
+      <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white">
+        {unreadContributionsCount > 9 ? '9+' : unreadContributionsCount}
+      </span>
+    )
+  }
+
+  /** Élément de section de la barre latérale desktop : en barre réduite, le libellé passe en `title`. */
+  const renderDesktopItem = (item: MenuLink) => {
+    const active = itemActive(item)
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors relative ${
+          active
+            ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+        }`}
+        title={sidebarCollapsed ? item.label : ''}
+        data-tour={item.to === '/simulator' ? 'nav-simulator' : item.to === '/contribute' ? 'nav-contribute' : undefined}
+      >
+        <div className="relative">
+          <item.icon size={20} className="flex-shrink-0" />
+          {!sidebarCollapsed ? null : itemBadge(item, false)}
+        </div>
+        {!sidebarCollapsed && (
+          <>
+            <span className="font-medium">{item.label}</span>
+            {itemBadge(item, true)}
+          </>
+        )}
+      </Link>
+    )
+  }
+
+  /** Élément de section du menu mobile : toujours déplié, ferme le menu au clic. */
+  const renderMobileItem = (item: MenuLink) => {
+    const active = itemActive(item)
+    return (
+      <Link
+        key={item.to}
+        to={item.to}
+        onClick={() => setMobileMenuOpen(false)}
+        className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
+          active
+            ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+            : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+        }`}
+      >
+        <item.icon size={20} />
+        <span className="font-medium">{item.label}</span>
+        {itemBadge(item, true)}
+      </Link>
+    )
+  }
 
   // Consumption submenu items
   const consumptionSubItems = [
@@ -274,6 +396,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-4">
           <div className="space-y-1 px-2">
+            {/* Section Données */}
+            <SectionTitle collapsed={sidebarCollapsed} first>Données</SectionTitle>
             {/* Dashboard */}
             <Link
               to="/dashboard"
@@ -350,53 +474,25 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            {/* Other menu items */}
-            {menuItems
-              .filter(item => item.to !== '/dashboard')
-              .filter(item => !item.serverOnly || isServerMode)
-              .map((item) => {
-                const isActive = item.to === '/contribute'
-                  ? location.pathname.startsWith('/contribute')
-                  : location.pathname === item.to
-                const showBadge = item.hasBadge && unreadContributionsCount > 0
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors relative ${
-                      isActive
-                        ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                        : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                    }`}
-                    title={sidebarCollapsed ? item.label : ''}
-                    data-tour={item.to === '/simulator' ? 'nav-simulator' : item.to === '/contribute' ? 'nav-contribute' : undefined}
-                  >
-                    <div className="relative">
-                      <item.icon size={20} className="flex-shrink-0" />
-                      {showBadge && sidebarCollapsed && (
-                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white">
-                          {unreadContributionsCount > 9 ? '9+' : unreadContributionsCount}
-                        </span>
-                      )}
-                    </div>
-                    {!sidebarCollapsed && (
-                      <>
-                        <span className="font-medium">{item.label}</span>
-                        {showBadge && (
-                          <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-orange-500 px-1.5 text-xs font-bold text-white">
-                            {unreadContributionsCount > 99 ? '99+' : unreadContributionsCount}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </Link>
-                )
-              })}
+            {/* Section Données : Production, Bilan (Tableau de bord et Consommation ci-dessus) */}
+            {dataItems.map(renderDesktopItem)}
+
+            {/* Section Outils : comparateur d'offres et contributions (mode serveur) */}
+            {isServerMode && (
+              <>
+                <SectionTitle collapsed={sidebarCollapsed}>Outils</SectionTitle>
+                {serviceItems.map(renderDesktopItem)}
+              </>
+            )}
+
+            {/* Section Offres : calendriers tarifaires et signal réseau */}
+            <SectionTitle collapsed={sidebarCollapsed}>Offres</SectionTitle>
+            {offerItems.map(renderDesktopItem)}
 
             {/* Admin Link - Server mode only */}
             {isServerMode && canAccessAdmin() && (
               <>
-                <div className="border-t border-gray-300 dark:border-gray-600 my-2" />
+                <SectionTitle collapsed={sidebarCollapsed}>Administration</SectionTitle>
                 <div className="relative">
                   <div
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
@@ -477,46 +573,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </>
             )}
 
-            {/* Export Links - Client mode only */}
+            {/* Section Exports - Mode client : HA, MQTT, VictoriaMetrics */}
             {isClientMode && (
               <>
-                <div className="border-t border-gray-300 dark:border-gray-600 my-2" />
-                <Link
-                  to="/home-assistant"
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                    location.pathname === '/home-assistant'
-                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                  }`}
-                  title={sidebarCollapsed ? 'Home Assistant' : ''}
-                >
-                  <Home size={20} className="flex-shrink-0" />
-                  {!sidebarCollapsed && <span className="font-medium">Home Assistant</span>}
-                </Link>
-                <Link
-                  to="/mqtt"
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                    location.pathname === '/mqtt'
-                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                  }`}
-                  title={sidebarCollapsed ? 'MQTT' : ''}
-                >
-                  <Radio size={20} className="flex-shrink-0" />
-                  {!sidebarCollapsed && <span className="font-medium">MQTT</span>}
-                </Link>
-                <Link
-                  to="/victoriametrics"
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                    location.pathname === '/victoriametrics'
-                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                  }`}
-                  title={sidebarCollapsed ? 'VictoriaMetrics' : ''}
-                >
-                  <Database size={20} className="flex-shrink-0" />
-                  {!sidebarCollapsed && <span className="font-medium">VictoriaMetrics</span>}
-                </Link>
+                <SectionTitle collapsed={sidebarCollapsed}>Exports</SectionTitle>
+                {exportItems.map(renderDesktopItem)}
+              </>
+            )}
+
+            {/* Section Système - Mode client : réglages et diagnostic (ex-actions du bas) */}
+            {isClientMode && (
+              <>
+                <SectionTitle collapsed={sidebarCollapsed}>Système</SectionTitle>
+                {systemItems.map(renderDesktopItem)}
               </>
             )}
           </div>
@@ -588,85 +657,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             )}
 
-            {/* Preferences link - Client mode only */}
-            {isClientMode && (
-              <Link
-                to="/preferences"
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                  location.pathname === '/preferences'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                }`}
-                title={sidebarCollapsed ? 'Préférences' : ''}
-              >
-                <SlidersHorizontal size={20} className="flex-shrink-0" />
-                {!sidebarCollapsed && <span className="font-medium">Préférences</span>}
-              </Link>
-            )}
-
-            {/* Santé link - Client mode only */}
-            {isClientMode && (
-              <Link
-                to="/sante"
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                  location.pathname === '/sante'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                }`}
-                title={sidebarCollapsed ? 'Santé' : ''}
-              >
-                <Activity size={20} className="flex-shrink-0" />
-                {!sidebarCollapsed && <span className="font-medium">Santé</span>}
-              </Link>
-            )}
-
-            {/* Test API link - Client mode only */}
-            {isClientMode && (
-              <Link
-                to="/api-test"
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                  location.pathname === '/api-test'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                }`}
-                title={sidebarCollapsed ? 'Test API' : ''}
-              >
-                <FlaskConical size={20} className="flex-shrink-0" />
-                {!sidebarCollapsed && <span className="font-medium">Test API</span>}
-              </Link>
-            )}
-
-            {/* Diagnostic link - Client mode only */}
-            {isClientMode && (
-              <Link
-                to="/diagnostic"
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                  location.pathname === '/diagnostic'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                }`}
-                title={sidebarCollapsed ? 'Diagnostic' : ''}
-              >
-                <ShieldCheck size={20} className="flex-shrink-0" />
-                {!sidebarCollapsed && <span className="font-medium">Diagnostic</span>}
-              </Link>
-            )}
-
-            {/* Logs des APIs link - Client mode only */}
-            {isClientMode && (
-              <Link
-                to="/logs"
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                  location.pathname === '/logs'
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                }`}
-                title={sidebarCollapsed ? 'Logs des APIs' : ''}
-              >
-                <FileText size={20} className="flex-shrink-0" />
-                {!sidebarCollapsed && <span className="font-medium">Logs</span>}
-              </Link>
-            )}
+            {/* Mode client : Préférences, Santé, Test API, Diagnostic et Logs ont rejoint
+                la section « Système » de la navigation (menu latéral regroupé). */}
 
             {/* Logout button - Server mode only */}
             {isServerMode && user && (
@@ -719,6 +711,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {/* Navigation */}
         <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4">
           <div className="space-y-1 px-2">
+            {/* Section Données */}
+            <SectionTitle collapsed={false} first>Données</SectionTitle>
             {/* Dashboard */}
             <Link
               to="/dashboard"
@@ -775,40 +769,24 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Other menu items */}
-            {menuItems
-              .filter(item => item.to !== '/dashboard')
-              .filter(item => !item.serverOnly || isServerMode)
-              .map((item) => {
-                const isActive = item.to === '/contribute'
-                  ? location.pathname.startsWith('/contribute')
-                  : location.pathname === item.to
-                const showBadge = item.hasBadge && unreadContributionsCount > 0
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                      isActive
-                        ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                        : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                    }`}
-                  >
-                    <item.icon size={20} />
-                    <span className="font-medium">{item.label}</span>
-                    {showBadge && (
-                      <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-orange-500 px-1.5 text-xs font-bold text-white">
-                        {unreadContributionsCount > 99 ? '99+' : unreadContributionsCount}
-                      </span>
-                    )}
-                  </Link>
-                )
-              })}
+            {/* Section Données : Production, Bilan (Tableau de bord et Consommation ci-dessus) */}
+            {dataItems.map(renderMobileItem)}
+
+            {/* Section Outils : comparateur d'offres et contributions (mode serveur) */}
+            {isServerMode && (
+              <>
+                <SectionTitle collapsed={false}>Outils</SectionTitle>
+                {serviceItems.map(renderMobileItem)}
+              </>
+            )}
+
+            {/* Section Offres : calendriers tarifaires et signal réseau */}
+            <SectionTitle collapsed={false}>Offres</SectionTitle>
+            {offerItems.map(renderMobileItem)}
 
             {isServerMode && canAccessAdmin() && (
               <>
-                <div className="border-t border-gray-300 dark:border-gray-600 my-2" />
+                <SectionTitle collapsed={false}>Administration</SectionTitle>
                 <div>
                   <div
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
@@ -888,46 +866,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               </>
             )}
 
-            {/* Export Links - Client mode only */}
+            {/* Section Exports - Mode client : HA, MQTT, VictoriaMetrics */}
             {isClientMode && (
               <>
-                <div className="border-t border-gray-300 dark:border-gray-600 my-2" />
-                <Link
-                  to="/home-assistant"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                    location.pathname === '/home-assistant'
-                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                  }`}
-                >
-                  <Home size={20} />
-                  <span className="font-medium">Home Assistant</span>
-                </Link>
-                <Link
-                  to="/mqtt"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                    location.pathname === '/mqtt'
-                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                  }`}
-                >
-                  <Radio size={20} />
-                  <span className="font-medium">MQTT</span>
-                </Link>
-                <Link
-                  to="/victoriametrics"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                    location.pathname === '/victoriametrics'
-                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-                  }`}
-                >
-                  <Database size={20} />
-                  <span className="font-medium">VictoriaMetrics</span>
-                </Link>
+                <SectionTitle collapsed={false}>Exports</SectionTitle>
+                {exportItems.map(renderMobileItem)}
+              </>
+            )}
+
+            {/* Section Système - Mode client : réglages et diagnostic (ex-actions du bas) */}
+            {isClientMode && (
+              <>
+                <SectionTitle collapsed={false}>Système</SectionTitle>
+                {systemItems.map(renderMobileItem)}
               </>
             )}
           </div>
@@ -958,85 +909,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           )}
 
-          {/* Preferences link - Client mode only */}
-          {isClientMode && (
-            <Link
-              to="/preferences"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                location.pathname === '/preferences'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                  : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-              }`}
-            >
-              <SlidersHorizontal size={20} />
-              <span className="font-medium">Préférences</span>
-            </Link>
-          )}
-
-          {/* Santé link - Client mode only */}
-          {isClientMode && (
-            <Link
-              to="/sante"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                location.pathname === '/sante'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                  : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-              }`}
-            >
-              <Activity size={20} />
-              <span className="font-medium">Santé</span>
-            </Link>
-          )}
-
-          {/* Test API link - Client mode only */}
-          {isClientMode && (
-            <Link
-              to="/api-test"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                location.pathname === '/api-test'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                  : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-              }`}
-            >
-              <FlaskConical size={20} />
-              <span className="font-medium">Test API</span>
-            </Link>
-          )}
-
-          {/* Diagnostic link - Client mode only */}
-          {isClientMode && (
-            <Link
-              to="/diagnostic"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                location.pathname === '/diagnostic'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                  : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-              }`}
-            >
-              <ShieldCheck size={20} />
-              <span className="font-medium">Diagnostic</span>
-            </Link>
-          )}
-
-          {/* Logs des APIs link - Client mode only */}
-          {isClientMode && (
-            <Link
-              to="/logs"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors ${
-                location.pathname === '/logs'
-                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
-                  : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-              }`}
-            >
-              <FileText size={20} />
-              <span className="font-medium">Logs</span>
-            </Link>
-          )}
+          {/* Mode client : Préférences, Santé, Test API, Diagnostic et Logs ont rejoint
+              la section « Système » de la navigation (menu latéral regroupé). */}
 
           {/* Aide (FAQ, documentation API, docs externes en onglets) et passerelle - separator only in server mode */}
           <div className={isServerMode ? 'border-t border-gray-300 dark:border-gray-600 pt-1 mt-1' : ''}>
