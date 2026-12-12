@@ -82,6 +82,7 @@ const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' 
 const formatValue = (value: number | null, unit: Unit): string => {
   if (value === null) return '—'
   if (unit === 'kwh') return `${(value * 100).toFixed(2)} c€`
+  if (unit === 'month') return `${eur.format(value)}/mois`
   return eur.format(value)
 }
 

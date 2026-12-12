@@ -89,7 +89,7 @@ describe('OfferComparisonDuel', () => {
     expect(baseRow).toHaveTextContent('20.00 c€')
     expect(baseRow).toHaveTextContent('—')
 
-    // Heures creuses/pleines : l'offre BASE y est facturée à son prix unique (comme le moteur)
+    // Prix unique en HC/HP pour BASE, abonnement affiché en €/mois des deux côtés
     const hcRow = rowOf('Heures creuses')
     expect(hcRow).toHaveTextContent('20.00 c€')
     expect(hcRow).toHaveTextContent('18.00 c€')
@@ -97,6 +97,10 @@ describe('OfferComparisonDuel', () => {
     const hpRow = rowOf('Heures pleines')
     expect(hpRow).toHaveTextContent('20.00 c€')
     expect(hpRow).toHaveTextContent('22.00 c€')
+
+    const subRow = rowOf('Abonnement')
+    expect(subRow).toHaveTextContent('12,50 €/mois')
+    expect(subRow).toHaveTextContent('14,00 €/mois')
   })
 
   it('écart par composant : vert si l’offre comparée est moins chère, rouge si elle est plus chère', () => {
