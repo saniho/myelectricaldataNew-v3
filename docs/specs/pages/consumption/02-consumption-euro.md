@@ -99,13 +99,31 @@ Quand une offre de comparaison est choisie, la page affiche **deux cartes côte 
   grille de prix, écart en €/an (les coûts annuels sont calculés par un second appel à
   `useConsumptionEuroCalcs`, vide hors comparaison)
 
-### 5. Graphiques (`EuroYearlyChart`)
+### 5. Classement des offres (`OfferRanking`)
+
+Pendant une comparaison uniquement (même filtre de compatibilité que le sélecteur
+« Comparer avec »), **toutes les offres compatibles** sont classées :
+
+- Chaque grille est appliquée aux **mêmes relevés réels** du PDL via
+  `computeYearlyCosts` (période glissante de 365 jours la plus récente) — c'est le
+  même calcul que le face à face, répété pour N offres (`useOfferRanking`)
+- Tri par **coût total croissant** ; colonnes : rang, offre (fournisseur · nom),
+  coût sur 12 mois, écart vs meilleure offre (+X €/an en rouge, « — » pour la 1re)
+- Badges : **Meilleure** (rang 1, ligne verte), **sélectionnée** (offre du PDL),
+  **comparée** (offre en face à face) — les offres comparées restent visibles hors top 10
+- Top 10 affiché d'emblée, dépliable (« Afficher les N offres » / « Réduire au top 10 »)
+- Tempo / Zen Flex : le classement attend que les calendriers soient servis
+  (requêtes partagées avec `useConsumptionEuroCalcs`, même clé de cache), sinon
+  état « Calcul en cours sur vos relevés… »
+- Repli : composant non rendu hors comparaison ou sans relevés
+
+### 6. Graphiques (`EuroYearlyChart`)
 
 - Graphique en barres des coûts mensuels
 - Support du mode sombre
 - Comparaison visuelle N vs N-1 (si données disponibles)
 
-### 6. Détail mensuel (`EuroMonthlyBreakdown`)
+### 7. Détail mensuel (`EuroMonthlyBreakdown`)
 
 - Tableau détaillé mois par mois
 - Répartition HC/HP pour les offres concernées
@@ -113,7 +131,7 @@ Quand une offre de comparaison est choisie, la page affiche **deux cartes côte 
 - Bloc « Taxes et contributions (estimation) » (`EuroTaxBreakdown`) dans le détail de chaque période :
   énergie HT, accise sur l'électricité, abonnement HT (CTA comprise) et TVA, avec leur part du total TTC
 
-### 7. Bloc informatif (`InfoBlock`)
+### 8. Bloc informatif (`InfoBlock`)
 
 - Explication du fonctionnement des calculs
 - Pliable/dépliable (auto-déplié si pas de données)
@@ -132,9 +150,11 @@ apps/web/src/pages/ConsumptionEuro/
 │   ├── EuroTaxBreakdown.tsx           # Détail des taxes comprises dans le total
 │   ├── OfferPricingCard.tsx           # Détail de l'offre + comparaison
 │   ├── OfferComparisonDuel.tsx        # Face à face : deux grilles + écart par composant
+│   ├── OfferRanking.tsx               # Classement de toutes les offres compatibles
 │   └── InfoBlock.tsx                  # Bloc informatif
 ├── hooks/
-│   ├── useConsumptionEuroCalcs.ts     # Calculs des coûts (HC/HP, TEMPO, BASE)
+│   ├── useConsumptionEuroCalcs.ts     # Calculs des coûts (HC/HP, TEMPO, BASE) + fonctions pures collectDetailReadings/computeYearlyCosts
+│   ├── useOfferRanking.ts             # Classement : N grilles appliquées aux mêmes relevés
 │   └── useEuroOffers.ts               # Offres, fournisseurs, offre du PDL (même close), comparateur
 └── types/
     └── euro.types.ts                  # Types TypeScript (YearlyCost, etc.)
@@ -262,7 +282,8 @@ La CTA est calculée sur la part fixe du TURPE, absente des données d'offre : e
 4. **Si données + offre** : Affichage complet des statistiques et graphiques
 5. **Optionnel** : Comparaison avec une autre offre via `OfferPricingCard` → deux cartes
    côte à côte + face à face tarifaire (`OfferComparisonDuel`) avec écart par composant
-   et coût sur 12 mois
+   et coût sur 12 mois, puis **classement de toutes les offres compatibles**
+   (`OfferRanking`, coût recalculé sur les relevés réels)
 
 ---
 
