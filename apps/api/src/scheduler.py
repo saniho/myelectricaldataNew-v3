@@ -218,6 +218,23 @@ class SyncScheduler:
             kwargs={"min_interval": timedelta(hours=12)},
         )
 
+        # Grilles tarifaires périmées (MED-159) : au démarrage puis une fois par jour.
+        # Travail local (aucun appel passerelle), gigue par convention MED-164
+        self._scheduler.add_job(
+            self._run_offer_cleanup,
+            id="close_superseded_offers",
+            trigger=CronTrigger(hour=4, minute=35, jitter=GATEWAY_JITTER_SECONDS),
+            name="Close superseded tariff grids daily",
+            replace_existing=True,
+        )
+        self._scheduler.add_job(
+            self._run_offer_cleanup,
+            id="close_superseded_offers_startup",
+            name="Close superseded tariff grids (startup)",
+            replace_existing=True,
+            next_run_time=_startup_run_time(),
+        )
+
         self._scheduler.start()
         self._running = True
 
@@ -762,6 +779,27 @@ class SyncScheduler:
 
         except Exception as e:
             logger.error(f"[SCHEDULER] Generation Forecast sync failed: {e}")
+
+    async def _run_offer_cleanup(self) -> None:
+        """Clôt les grilles tarifaires périmées (MED-159), une fois par jour.
+
+        Les clôtures locales ne portent que sur `valid_to` : elles survivent à la synchro
+        miroir des offres, qui ne réécrit cette colonne que si la passerelle la fournit.
+        """
+        try:
+            from .models.database import async_session_maker
+            from .services.offer_cleanup import close_superseded_offers
+
+            async with async_session_maker() as db:
+                counts = await close_superseded_offers(db)
+                await db.commit()
+            if counts["superseded"] or counts["period"]:
+                logger.info(
+                    "[SCHEDULER] Grilles périmées closes : %d successeur, %d période finie",
+                    counts["superseded"], counts["period"],
+                )
+        except Exception as e:
+            logger.error(f"[SCHEDULER] Offer cleanup failed: {e}")
 
 
 # Global scheduler instance

@@ -282,6 +282,64 @@ async def refresh_zen_flex_cache_task() -> None:
         await asyncio.sleep(600)
 
 
+async def refresh_offers_cleanup_task() -> None:
+    """Clôt les grilles tarifaires périmées (MED-159), une fois par jour
+
+    Successeurs d'une même ligne de produit et périodes déclarées finies sans
+    rafraîchissement de prix. Travail local, aucun appel externe.
+    """
+    while True:
+        try:
+            async with async_session_maker() as db:
+                if await should_refresh(db, 'offer_cleanup', 24 * 60):
+                    from .offer_cleanup import close_superseded_offers
+
+                    counts = await close_superseded_offers(db)
+                    if counts["superseded"] or counts["period"]:
+                        logger.info(
+                            "[SCHEDULER] Grilles périmées closes : %d successeur, %d période finie",
+                            counts["superseded"], counts["period"],
+                        )
+                    await update_refresh_time(db, 'offer_cleanup')
+        except Exception as e:
+            logger.error(f"[SCHEDULER ERROR] Failed to close superseded offers: {e}", exc_info=True)
+
+        # Vérification toutes les heures, exécution au plus une fois par jour
+        await asyncio.sleep(3600)
+
+
+async def refresh_prices_task() -> None:
+    """Rafraîchit les grilles des fournisseurs scrapés (hebdomadaire, MED-159)
+
+    Chaque fournisseur est rafraîchi indépendamment (update_all_providers avale déjà les
+    erreurs par fournisseur) : un site en panne ne bloque pas les autres ni le passage
+    suivant. Échec global = nouvelle tentative à l'heure suivante (le tracker n'est mis à
+    jour qu'en cas de succès).
+    """
+    while True:
+        try:
+            async with async_session_maker() as db:
+                if await should_refresh(db, 'price_scrape', 7 * 24 * 60):
+                    from .price_update_service import PriceUpdateService
+
+                    logger.info("[SCHEDULER] Weekly price scrape starting...")
+                    results = await PriceUpdateService(db).update_all_providers()
+                    ok = sum(1 for r in results.values() if r.get("success"))
+                    failed = [name for name, r in results.items() if not r.get("success")]
+                    if failed:
+                        logger.warning(f"[SCHEDULER] Price scrape: {ok} ok, failed: {', '.join(failed)}")
+                    else:
+                        logger.info(f"[SCHEDULER] Price scrape: {ok} providers refreshed")
+                    # Les scrapers commitent déjà ; le rythme hebdomadaire reste tenu même
+                    # avec un fournisseur en échec (relance manuelle possible depuis l'admin)
+                    await update_refresh_time(db, 'price_scrape')
+        except Exception as e:
+            logger.error(f"[SCHEDULER ERROR] Failed to refresh prices: {e}", exc_info=True)
+
+        # Vérification toutes les heures, exécution au plus une fois par semaine
+        await asyncio.sleep(3600)
+
+
 def start_background_tasks() -> None:
     """Start all background tasks"""
     asyncio.create_task(refresh_tempo_cache_task())
@@ -290,4 +348,6 @@ def start_background_tasks() -> None:
     asyncio.create_task(refresh_consumption_france_cache_task())
     asyncio.create_task(refresh_generation_forecast_cache_task())
     asyncio.create_task(refresh_zen_flex_cache_task())
-    logger.info("[SCHEDULER] Background tasks started (Tempo, EcoWatt, Tempo Forecast, Consumption France, Generation Forecast, Zen Flex)")
+    asyncio.create_task(refresh_offers_cleanup_task())
+    asyncio.create_task(refresh_prices_task())
+    logger.info("[SCHEDULER] Background tasks started (Tempo, EcoWatt, Tempo Forecast, Consumption France, Generation Forecast, Zen Flex, Offer cleanup, Price scrape)")

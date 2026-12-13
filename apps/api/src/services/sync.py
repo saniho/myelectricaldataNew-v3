@@ -25,6 +25,7 @@ from ..models.zen_flex_day import ZenFlexDay, ZenFlexDayType
 from .edf_zen_flex import OFFER_START, paris_today
 from .exporters.tariff import SEASONS_KEY
 from .custom_offers import CUSTOM_PROVIDER_ID, is_custom_provider
+from .offer_cleanup import close_superseded_offers
 from .upsert import ENERGY_KEY, conflict_target, daily_index_target, dialect_insert, index_exists, is_sqlite
 from ..models.client_mode import (
     AddressData,
@@ -2057,6 +2058,10 @@ class SyncService:
                         logger.info(f"[SYNC] Deleted offer: {offer.name}")
                 except Exception as e:
                     logger.error(f"[SYNC] Error deleting offer {offer_id}: {e}")
+
+            # Grilles périmées (MED-159) : le miroir reprend les offres ouvertes de la
+            # passerelle, la clôture locale ne touche que valid_to et survit aux synchros suivantes
+            await close_superseded_offers(self.db)
 
             await self.db.commit()
             logger.info(

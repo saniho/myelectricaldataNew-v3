@@ -5,8 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query, Path, Body
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import date, datetime, time, timedelta, UTC
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta, UTC
 from ..models import PDL, User, EnergyProvider, EnergyOffer, OfferContribution, ContributionMessage
 from ..models.database import get_db
 from ..schemas import APIResponse, ErrorDetail
@@ -14,7 +13,8 @@ from ..middleware import get_current_user, require_permission, require_action, r
 from ..services.email import email_service
 from ..services.slack import slack_service
 from ..services.offers import get_all_offer_types
-from ..services.offer_names import clean_offer_name
+from ..services.offer_names import clean_offer_name, offer_line
+from ..services.offer_dates import start_of_day, paris_day, end_of_day
 from ..services.custom_offers import CUSTOM_PROVIDER_ID, apply_custom_prices, ensure_custom_provider, get_custom_offer
 from ..config import settings
 import logging
@@ -26,8 +26,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/energy", tags=["Energy Offers"])
 
 
-PARIS = ZoneInfo("Europe/Paris")
-
 # Champs tarifaires d'une offre : une modification de l'un d'eux, et d'eux seuls, date les prix
 PRICE_FIELDS: tuple[str, ...] = (
     "subscription_price", "base_price", "hc_price", "hp_price",
@@ -37,17 +35,6 @@ PRICE_FIELDS: tuple[str, ...] = (
     "hc_price_winter", "hp_price_winter", "hc_price_summer", "hp_price_summer",
     "peak_day_price",
 )
-
-
-def start_of_day(day: date) -> datetime:
-    """Minuit d'un jour à l'heure de Paris, en UTC (convention du valid_from d'une grille)."""
-    return datetime.combine(day, time(0), tzinfo=PARIS).astimezone(UTC)
-
-
-def paris_day(instant: datetime) -> date:
-    """Jour de Paris d'un instant ; un instant sans fuseau est lu en UTC."""
-    aware = instant if instant.tzinfo else instant.replace(tzinfo=UTC)
-    return aware.astimezone(PARIS).date()
 
 
 def to_price(value: object) -> Decimal | None:
@@ -107,15 +94,6 @@ def parse_iso_datetime(value: str | None) -> datetime | None:
         return None
 
 
-def end_of_day(day: date) -> datetime:
-    """Dernière seconde d'un jour à l'heure de Paris, en UTC.
-
-    Une offre close « au 31/07 » reste en vigueur tout le 31/07 pour le simulateur et l'export HA,
-    qui comparent valid_to à l'instant présent ; le front, lui, lit le jour 'YYYY-MM-DD'.
-    """
-    return datetime.combine(day, time(23, 59, 59), tzinfo=PARIS).astimezone(UTC)
-
-
 def parse_valid_to(raw: str) -> datetime:
     """valid_to d'une contribution : une date seule vaut jusqu'à la fin de ce jour, un instant ISO est gardé."""
     if len(raw) == 10:
@@ -134,12 +112,15 @@ async def deactivate_previous_offers(
 ) -> int:
     """Clôt l'offre ouverte que remplace une nouvelle offre, à la veille de son début.
 
-    Seule la même offre (même fournisseur, type, nom et puissance), ouverte et d'un jour de
-    Paris strictement antérieur, est close : une grille du même jour de Paris n'est jamais un
-    prédécesseur (minuit Paris et minuit UTC désignent le même jour), les autres offres du
-    fournisseur, les puissances sœurs et une clôture déjà posée restent intactes. Les offres ne
-    sont jamais supprimées pour conserver l'historique. Fin à la dernière seconde de la veille,
-    jour de Paris (end_of_day) : la grille précédente couvre toute la veille sans trou.
+    Seule la même offre (même fournisseur, type, nom **ou ligne de produit** et puissance),
+    ouverte et d'un jour de Paris strictement antérieur, est close : la ligne de produit
+    (MED-159) attrape les successeurs renommés — "Ecodigo Elec Juillet 2026" est close par
+    "… Septembre 2026" — sans jamais rapprocher deux produits distincts
+    ("Sérénité Fixe 1 an" et "Sérénité Fixe 2 ans"). Une ligne vide (nom réduit à des
+    jetons datés) retombe sur l'égalité stricte du nom. Les puissances sœurs et une
+    clôture déjà posée restent intactes. Les offres ne sont jamais supprimées pour
+    conserver l'historique. Fin à la dernière seconde de la veille, jour de Paris
+    (end_of_day) : la grille précédente couvre toute la veille sans trou.
 
     Args:
         db: Session de base de données
@@ -156,14 +137,19 @@ async def deactivate_previous_offers(
     query = select(EnergyOffer).where(
         EnergyOffer.provider_id == provider_id,
         EnergyOffer.offer_type == offer_type,
-        EnergyOffer.name == offer_name,
         EnergyOffer.power_kva.is_(None) if power_kva is None else EnergyOffer.power_kva == power_kva,
         EnergyOffer.valid_to.is_(None),  # Seulement les offres actives (sans date de fin)
         # Borne en UTC du jour de Paris : portable SQLite/Postgres, sans fonction date SQL
         EnergyOffer.valid_from.is_(None) | (EnergyOffer.valid_from < start_of_day(day)),
     )
     result = await db.execute(query)
-    previous_offers = result.scalars().all()
+    line = offer_line(offer_name)
+    previous_offers = [
+        offer
+        for offer in result.scalars().all()
+        # Ligne du successeur : un nom vide ne peut pas identifier de produit
+        if (offer_line(offer.name) == line if line else offer.name == offer_name)
+    ]
 
     valid_to = end_of_day(day - timedelta(days=1))
     for offer in previous_offers:

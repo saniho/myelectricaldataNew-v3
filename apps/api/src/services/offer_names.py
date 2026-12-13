@@ -7,6 +7,7 @@ Mêmes règles que la migration `f4a9c1d7b3e5` (alembic/versions/20261005_clean_
 qui garde sa propre copie : une migration ne doit pas dépendre du code applicatif.
 """
 import re
+import unicodedata
 
 # Puissance en fin de nom, avec ou sans tiret : "Classique - 6 kVA", "Tarif Bleu - BASE 6 kVA"
 POWER_SUFFIX = re.compile(r'\s*-?\s*\d+\s*kVA\s*$', re.IGNORECASE)
@@ -51,3 +52,35 @@ def clean_offer_name(name: str | None) -> str | None:
         # un nom qui ne serait plus qu'un suffixe est laissé tel quel (comme la migration)
         name = pattern.sub("", name).strip() or name
     return name
+
+
+# Jetons datés qui changent d'une grille à l'autre sans changer de produit :
+# "Ecodigo Elec Juillet 2026" et "Ecodigo Elec Septembre 2026" sont la même ligne.
+DATED_TOKENS = re.compile(
+    r"\b("
+    r"janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre"
+    r"|printemps|ete|hiver|automne"
+    r"|20\d\d"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def offer_line(name: str | None) -> str:
+    """Ligne de produit d'une offre : le nom sans les jetons datés (mois, saison, année).
+
+    Deux grilles successives d'un même produit ("… Juillet 2026" puis "… Septembre 2026")
+    donnent la même ligne, ce qui permet de clôturer l'ancienne même quand son nom a changé
+    (MED-159). Les produits distincts restent distincts : "Sérénité Fixe 1 an" et
+    "Sérénité Fixe 2 ans" ne partagent pas de jeton daté.
+
+    Retourne une chaîne vide si le nom n'est réduit qu'à des jetons datés : l'appelant
+    retombe alors sur l'égalité stricte du nom, une ligne vide ne pouvant rien identifier.
+    """
+    if not name:
+        return ""
+    normalized = unicodedata.normalize("NFD", name)
+    normalized = "".join(c for c in normalized if not unicodedata.combining(c))
+    without_dates = DATED_TOKENS.sub(" ", normalized)
+    without_dates = re.sub(r"[()]", " ", without_dates)
+    return re.sub(r"[^a-z0-9]+", " ", without_dates.lower()).strip()
