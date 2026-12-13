@@ -1,8 +1,9 @@
-import { Tag, ArrowLeftRight, X, ChevronDown, ChevronUp } from 'lucide-react'
+import { Tag, ArrowLeftRight, X, ChevronDown, ChevronUp, Search } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import type { SelectedOfferWithProvider } from '../types/euro.types'
 import { getZenFlexDayPrices, isZenFlexOffer } from '@/utils/zenFlex'
+import { offerOptionSuffix, offerTypeLabel } from '@/utils/offers'
 
 interface EnergyOffer {
   id: string
@@ -65,6 +66,8 @@ export function OfferPricingCard({
 }: OfferPricingCardProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
+  // Filtre de recherche dans la liste « Comparer avec une autre offre »
+  const [offerSearch, setOfferSearch] = useState('')
   const offerType = selectedOffer.offer_type
   const zenFlexPrices = isZenFlexOffer(selectedOffer)
     ? { eco: getZenFlexDayPrices(selectedOffer, 'ECO'), sobriete: getZenFlexDayPrices(selectedOffer, 'SOBRIETE') }
@@ -78,10 +81,15 @@ export function OfferPricingCard({
   // Group offers by provider for the dropdown
   const offersByProvider = useMemo(() => {
     const grouped = new Map<string, { provider: EnergyProvider; offers: EnergyOffer[] }>()
+    const needle = offerSearch.trim().toLowerCase()
 
     compatibleOffers.forEach(offer => {
       const provider = providers.find(p => p.id === offer.provider_id)
       if (!provider) return
+      // Filtre sur le nom de l'offre ou du fournisseur (saisie partielle)
+      if (needle && !offer.name.toLowerCase().includes(needle) && !provider.name.toLowerCase().includes(needle)) {
+        return
+      }
 
       if (!grouped.has(provider.id)) {
         grouped.set(provider.id, { provider, offers: [] })
@@ -90,7 +98,7 @@ export function OfferPricingCard({
     })
 
     return Array.from(grouped.values()).sort((a, b) => a.provider.name.localeCompare(b.provider.name))
-  }, [compatibleOffers, providers])
+  }, [compatibleOffers, providers, offerSearch])
 
   const handleSelectOffer = (offerId: string) => {
     if (offerId === originalOffer?.id) {
@@ -99,11 +107,18 @@ export function OfferPricingCard({
       onComparisonChange?.(offerId)
     }
     setIsDropdownOpen(false)
+    setOfferSearch('')
   }
 
   const handleResetComparison = () => {
     onComparisonChange?.(null)
   }
+
+  // Liste affichée pour détecter les offres homonymes (Base vs HC/HP)
+  const displayOffers: (SelectedOfferWithProvider | EnergyOffer)[] = useMemo(
+    () => [selectedOffer, ...(originalOffer ? [originalOffer] : []), ...compatibleOffers],
+    [selectedOffer, originalOffer, compatibleOffers]
+  )
 
   return (
     <div className={`rounded-xl border-2 ${
@@ -126,6 +141,7 @@ export function OfferPricingCard({
             </div>
             <div className="font-semibold text-gray-900 dark:text-white">
               {selectedOffer.providerName} - {selectedOffer.name}
+              {offerOptionSuffix(selectedOffer, displayOffers)}
             </div>
             {isOfferClosed && (
               <span className="inline-block mt-1 text-xs px-2 py-0.5 bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded">
@@ -159,7 +175,7 @@ export function OfferPricingCard({
               ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200'
               : 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200'
           }`}>
-            {offerType}
+            {offerTypeLabel(offerType)}
           </span>
           <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
             <span className="text-sm">{isExpanded ? 'Réduire' : 'Détails'}</span>
@@ -177,7 +193,7 @@ export function OfferPricingCard({
         <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
             <ArrowLeftRight size={16} />
-            <span>Mode comparaison actif - Offre principale : <strong>{originalOffer.providerName} - {originalOffer.name}</strong></span>
+            <span>Mode comparaison actif - Offre principale : <strong>{originalOffer.providerName} - {originalOffer.name}{offerOptionSuffix(originalOffer, displayOffers)}</strong></span>
           </div>
           <button
             onClick={(e) => {
@@ -356,7 +372,21 @@ export function OfferPricingCard({
 
               {/* Offer list - inline within the card */}
               {isDropdownOpen && (
-                <div className="mt-3 bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-600 rounded-lg max-h-64 overflow-y-auto">
+                <div className="mt-3 bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-600 rounded-lg max-h-72 overflow-y-auto">
+                  {/* Filtre : taper le début du nom de l'offre ou du fournisseur */}
+                  <div className="sticky top-0 z-10 p-2 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
+                    <div className="relative">
+                      <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="text"
+                        value={offerSearch}
+                        onChange={(e) => setOfferSearch(e.target.value)}
+                        placeholder="Filtrer une offre…"
+                        autoFocus
+                        className="w-full pl-8 pr-3 py-1.5 text-sm rounded-md border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      />
+                    </div>
+                  </div>
                   {offersByProvider.map(({ provider, offers }) => (
                     <div key={provider.id}>
                       <div className="px-4 py-2 bg-gray-100 dark:bg-gray-700/50 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide sticky top-0">
@@ -379,9 +409,11 @@ export function OfferPricingCard({
                             <div>
                               <div className="text-sm font-medium text-gray-900 dark:text-gray-100">
                                 {offer.name}
+                                {offerOptionSuffix(offer, compatibleOffers)}
                               </div>
                               <div className="text-xs text-gray-500 dark:text-gray-400">
-                                {offer.offer_type} - {offer.power_kva} kVA
+                                {offerTypeLabel(offer.offer_type)}
+                                {offer.power_kva ? ` - ${offer.power_kva} kVA` : ''}
                               </div>
                             </div>
                             <div className="flex items-center gap-2">
@@ -401,6 +433,11 @@ export function OfferPricingCard({
                       })}
                     </div>
                   ))}
+                  {offersByProvider.length === 0 && (
+                    <div className="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 text-center">
+                      Aucune offre ne correspond à « {offerSearch.trim()} »
+                    </div>
+                  )}
                 </div>
               )}
             </div>

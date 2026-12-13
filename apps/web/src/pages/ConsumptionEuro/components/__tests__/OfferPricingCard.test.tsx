@@ -53,3 +53,74 @@ describe('OfferPricingCard : offre close', () => {
     expect(screen.queryByText(/Offre close/)).not.toBeInTheDocument()
   })
 })
+
+const COMPATIBLES = [
+  { id: 'b', provider_id: 'p1', name: 'Ecodegen Elec', offer_type: 'BASE', subscription_price: 12, power_kva: 6 },
+  { id: 'h', provider_id: 'p1', name: 'Ecodegen Elec', offer_type: 'HC_HP', subscription_price: 12, power_kva: 6 },
+  { id: 'o', provider_id: 'p2', name: 'Octopus UFC', offer_type: 'BASE', subscription_price: 10, power_kva: 6 },
+]
+
+const FOURNISSEURS = [
+  { id: 'p1', name: 'Ecodegen' },
+  { id: 'p2', name: 'Octopus' },
+]
+
+const renderComparateur = (props: Partial<Parameters<typeof OfferPricingCard>[0]> = {}) =>
+  renderCard({
+    defaultExpanded: true,
+    onComparisonChange: () => {},
+    compatibleOffers: COMPATIBLES,
+    providers: FOURNISSEURS,
+    originalOffer: CLOSED_OFFER,
+    ...props,
+  })
+
+// MED-159 : filtre de la liste « Comparer avec une autre offre » + options en français
+describe('OfferPricingCard : comparateur', () => {
+  const ouvrirComparateur = () => {
+    fireEvent.click(screen.getByText('Comparer avec une autre offre'))
+    return screen.getByPlaceholderText('Filtrer une offre…')
+  }
+  /** Éléments dont le texte contient la chaîne (les noms sont suffixés de leur option) */
+  const contenant = (texte: string) =>
+    screen.queryAllByText((_c, el) => !!el?.textContent?.includes(texte) && !el.textContent.includes('\n'))
+
+  it('filtre les offres en tapant le début du nom', () => {
+    renderComparateur()
+    const champ = ouvrirComparateur()
+
+    expect(contenant('Ecodegen Elec').length).toBeGreaterThan(0)
+    expect(contenant('Octopus UFC').length).toBeGreaterThan(0)
+
+    fireEvent.change(champ, { target: { value: 'octo' } })
+    expect(contenant('Ecodegen Elec')).toHaveLength(0)
+    expect(contenant('Octopus UFC').length).toBeGreaterThan(0)
+  })
+
+  it('filtre aussi sur le nom du fournisseur', () => {
+    renderComparateur()
+    const champ = ouvrirComparateur()
+
+    fireEvent.change(champ, { target: { value: 'ecodegen' } })
+    expect(contenant('Octopus UFC')).toHaveLength(0)
+    expect(contenant('Ecodegen Elec').length).toBeGreaterThan(0)
+  })
+
+  it('aucun résultat : message explicite', () => {
+    renderComparateur()
+    const champ = ouvrirComparateur()
+
+    fireEvent.change(champ, { target: { value: 'zzz' } })
+    expect(screen.getByText(/Aucune offre ne correspond à « zzz »/)).toBeInTheDocument()
+  })
+
+  it('les offres homonymes Base et HC/HP portent leur option en français', () => {
+    renderComparateur()
+    ouvrirComparateur()
+
+    expect(screen.getByText('Ecodegen Elec — Base')).toBeInTheDocument()
+    expect(screen.getByText('Ecodegen Elec — Heures Creuses / Pleines')).toBeInTheDocument()
+    // Aucune chaîne technique dans le DOM
+    expect(screen.queryByText('HC_HP')).not.toBeInTheDocument()
+  })
+})

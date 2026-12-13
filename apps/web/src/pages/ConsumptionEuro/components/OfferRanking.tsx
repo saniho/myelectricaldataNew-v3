@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Trophy } from 'lucide-react'
 import type { OfferRankingRow } from '../hooks/useOfferRanking'
+import { offerOptionSuffix } from '@/utils/offers'
 
 interface OfferRankingProps {
   rows: OfferRankingRow[]
@@ -58,6 +59,9 @@ export function OfferRanking({
   const hiddenCount = showAll ? 0 : rows.length - top.length - extras.length
   const visible = showAll ? rows : [...top, ...extras]
 
+  // Offres homonymes affichées (Base vs HC/HP) : le suffixe d'option distingue les lignes
+  const displayedOffers = visible.map((row) => row.offer)
+
   return (
     <div className="rounded-xl border bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 p-4">
       <div className="flex items-center gap-2 mb-1">
@@ -110,6 +114,7 @@ export function OfferRanking({
                   <td className="py-2 px-3">
                     <span className="font-medium text-gray-900 dark:text-gray-100">
                       {row.providerName} · {row.offer.name}
+                      {offerOptionSuffix(row.offer, displayedOffers)}
                     </span>
                     {isOriginal && (
                       <span className={`${badgeBase} bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300`}>

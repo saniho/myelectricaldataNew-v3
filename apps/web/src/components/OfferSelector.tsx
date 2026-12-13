@@ -3,7 +3,7 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { Building2, Zap, Tag, X, AlertTriangle, Loader2, ChevronDown, Search } from 'lucide-react'
 import type { EnergyOffer } from '@/api/energy'
 import { offersWithHistoryQueryOptions, providersQueryOptions } from '@/api/energyQueries'
-import { isOfferExpired } from '@/utils/offers'
+import { isOfferExpired, OFFER_TYPE_LABELS } from '@/utils/offers'
 
 interface OfferSelectorProps {
   selectedOfferId: string | null | undefined
@@ -13,20 +13,6 @@ interface OfferSelectorProps {
   className?: string
   showExpired?: boolean
   onHasExpiredOffersChange?: (has: boolean) => void
-}
-
-// Mapping from offer_type to French label
-const OFFER_TYPE_LABELS: Record<string, string> = {
-  'BASE': 'Base',
-  'HC_HP': 'Heures Creuses / Pleines',
-  'BASE_WEEKEND': 'Week-end - Base',
-  'HC_WEEKEND': 'Week-end - HC/HP',
-  'HC_NUIT_WEEKEND': 'Week-end - Nuit',
-  'WEEKEND': 'Week-end',
-  'TEMPO': 'Tempo',
-  'EJP': 'EJP',
-  'SEASONAL': 'Saisonnier',
-  'ZEN_FLEX': 'Zen Flex',
 }
 
 // Groupes de types d'offres pour le dropdown

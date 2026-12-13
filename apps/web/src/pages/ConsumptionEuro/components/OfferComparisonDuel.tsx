@@ -2,6 +2,7 @@ import { ArrowLeftRight } from 'lucide-react'
 import type { SelectedOfferWithProvider, YearlyCost } from '../types/euro.types'
 import { getZenFlexDayPrices, isZenFlexOffer } from '@/utils/zenFlex'
 import { isSinglePriceOption } from '@/utils/offpeakHours'
+import { offerOptionSuffix } from '@/utils/offers'
 
 interface OfferComparisonDuelProps {
   /** Offre du PDL (colonne « ma offre ») */
@@ -126,6 +127,11 @@ export function OfferComparisonDuel({
   const annualDelta =
     originalAnnual && comparisonAnnual ? comparisonAnnual.totalCost - originalAnnual.totalCost : null
 
+  // Deux colonnes homonymes (Base vs HC/HP) : suffixe d'option pour les distinguer
+  const homonyms = [originalOffer, comparisonOffer]
+  const originalSuffix = offerOptionSuffix(originalOffer, homonyms)
+  const comparisonSuffix = offerOptionSuffix(comparisonOffer, homonyms)
+
   return (
     <div className="rounded-xl border bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-700 p-4">
       <div className="flex items-center gap-2 mb-3">
@@ -139,11 +145,11 @@ export function OfferComparisonDuel({
             <tr className="text-left text-xs uppercase tracking-wide">
               <th className="py-2 pr-3 text-gray-500 dark:text-gray-400">Composant</th>
               <th className="py-2 px-3 text-blue-600 dark:text-blue-400">
-                {originalOffer.providerName} · {originalOffer.name}
+                {originalOffer.providerName} · {originalOffer.name}{originalSuffix}
                 <div className="font-normal normal-case text-gray-500 dark:text-gray-400">sélectionnée</div>
               </th>
               <th className="py-2 px-3 text-amber-600 dark:text-amber-400">
-                {comparisonOffer.providerName} · {comparisonOffer.name}
+                {comparisonOffer.providerName} · {comparisonOffer.name}{comparisonSuffix}
                 <div className="font-normal normal-case text-gray-500 dark:text-gray-400">comparée</div>
               </th>
               <th className="py-2 pl-3 text-right text-gray-500 dark:text-gray-400">Écart</th>

@@ -4,19 +4,19 @@ import type { EnergyOffer } from '@/api/energy'
 import type { OfferRankingRow } from '../../hooks/useOfferRanking'
 import { OfferRanking } from '../OfferRanking'
 
-const offer = (id: string, name: string): EnergyOffer => ({
+const offer = (id: string, name: string, offerType = 'BASE'): EnergyOffer => ({
   id,
   provider_id: 'p1',
   name,
-  offer_type: 'BASE',
+  offer_type: offerType,
   subscription_price: 12,
   base_price: 0.2,
   power_kva: 9,
   is_active: true,
 })
 
-const row = (rank: number, offerId: string, name: string, totalCost: number, delta: number): OfferRankingRow => ({
-  offer: offer(offerId, name),
+const row = (rank: number, offerId: string, name: string, totalCost: number, delta: number, offerType = 'BASE'): OfferRankingRow => ({
+  offer: offer(offerId, name, offerType),
   providerName: 'Fournisseur Test',
   totalCost,
   delta,
@@ -82,5 +82,29 @@ describe('OfferRanking : classement de toutes les offres compatibles', () => {
 
     fireEvent.click(screen.getByText('Réduire au top 10'))
     expect(screen.getByText((_c, el) => el?.tagName === 'TD' && /2 autres offres non affichées/.test(el.textContent || ''))).toBeDefined()
+  })
+
+  // MED-159 : deux offres Base et HC/HP d'un même fournisseur portent le même nom
+  it('distingue les offres homonymes par leur option en français', () => {
+    const homonymes = [
+      row(1, 'base', 'Ecodegen Elec', 100, 0, 'BASE'),
+      row(2, 'hchp', 'Ecodegen Elec', 150, 50, 'HC_HP'),
+    ]
+    render(<OfferRanking rows={homonymes} isComputing={false} originalOfferId="base" />)
+
+    const cellules = screen.getAllByText(
+      (_c, el) => el?.tagName === 'SPAN' && !!el.textContent?.includes('Fournisseur Test · Ecodegen Elec')
+    )
+    expect(cellules).toHaveLength(2)
+    expect(cellules[0].textContent).toContain('— Base')
+    expect(cellules[1].textContent).toContain('— Heures Creuses / Pleines')
+  })
+
+  it('nom déjà unique : pas de suffixe d’option', () => {
+    render(<OfferRanking rows={ROWS} isComputing={false} originalOfferId="high" />)
+    const cellule = screen.getByText(
+      (_c, el) => el?.tagName === 'SPAN' && !!el.textContent?.includes('Moins cher')
+    )
+    expect(cellule.textContent).not.toContain('—')
   })
 })
