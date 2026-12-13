@@ -23,6 +23,8 @@ import { EuroYearlyChart } from './components/EuroYearlyChart'
 import { EuroMonthlyBreakdown } from './components/EuroMonthlyBreakdown'
 import { OfferPricingCard } from './components/OfferPricingCard'
 import { OfferComparisonDuel } from './components/OfferComparisonDuel'
+import { OfferRanking } from './components/OfferRanking'
+import { useOfferRanking } from './hooks/useOfferRanking'
 import { InfoBlock } from './components/InfoBlock'
 import { useAllPdls } from '@/hooks/useAllPdls'
 
@@ -221,6 +223,16 @@ export default function ConsumptionEuro() {
     hcHpCalculationTrigger
   })
 
+  // Classement de toutes les offres compatibles (uniquement pendant une comparaison) :
+  // chaque grille appliquée aux mêmes relevés, tri par coût croissant
+  const { ranking, isComputing: isComputingRanking } = useOfferRanking({
+    offers: compatibleOffers,
+    providers,
+    selectedPDL,
+    selectedPDLDetails,
+    enabled: !!comparisonOfferWithProvider,
+  })
+
   const hasOffer = !!selectedOfferWithProvider
   const hasCostData = yearlyCosts.length > 0
 
@@ -359,6 +371,17 @@ export default function ConsumptionEuro() {
                 comparisonOffer={comparisonOfferWithProvider}
                 originalYearlyCosts={originalYearlyCosts}
                 comparisonYearlyCosts={yearlyCosts}
+              />
+            )}
+
+            {/* Toutes les offres compatibles classées sur la consommation réelle */}
+            {comparisonOfferWithProvider && (
+              <OfferRanking
+                rows={ranking}
+                isComputing={isComputingRanking}
+                originalOfferId={selectedOfferWithProvider.id}
+                comparisonOfferId={comparisonOfferId}
+                powerKva={selectedOfferWithProvider.power_kva}
               />
             )}
           </div>
