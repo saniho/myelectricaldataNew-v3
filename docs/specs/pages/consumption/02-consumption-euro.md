@@ -81,7 +81,10 @@ Calcul (`useConsumptionEuroCalcs`) :
 - Logo du fournisseur (via Clearbit API)
 - Détail des prix par tranche (BASE, HP, HC, TEMPO)
 - Puissance souscrite
-- **Comparaison d'offres** : bouton « Comparer avec une autre offre » (liste groupée par fournisseur)
+- **Comparaison d'offres** : bouton « Comparer avec une autre offre » (liste groupée
+  par fournisseur) avec champ **« Filtrer une offre… »** — saisie partielle sur le nom
+  de l'offre **ou** du fournisseur, message « Aucune offre ne correspond à … » si le
+  filtre ne laisse rien (`OfferPricingCard`)
 
 ### 4. Face à face tarifaire (`OfferComparisonDuel`)
 
@@ -98,6 +101,9 @@ Quand une offre de comparaison est choisie, la page affiche **deux cartes côte 
 - Ligne de pied **« Coût sur 12 mois »** : mêmes relevés réels recalculés avec chaque
   grille de prix, écart en €/an (les coûts annuels sont calculés par un second appel à
   `useConsumptionEuroCalcs`, vide hors comparaison)
+- En-têtes **homonymes** (même nom sous deux options) : suffixe français
+  « — Base » / « — Heures Creuses / Pleines » — le nom canonique (MED-22) ne porte ni
+  type ni option (`offerOptionSuffix`, `utils/offers`)
 
 ### 5. Classement des offres (`OfferRanking`)
 
@@ -112,6 +118,10 @@ Pendant une comparaison uniquement (même filtre de compatibilité que le sélec
 - Badges : **Meilleure** (rang 1, ligne verte), **sélectionnée** (offre du PDL),
   **comparée** (offre en face à face) — les offres comparées restent visibles hors top 10
 - Top 10 affiché d'emblée, dépliable (« Afficher les N offres » / « Réduire au top 10 »)
+- **Offres homonymes** (même nom sous deux options, ex. Base et HC/HP) : suffixe
+  « — Base » / « — Heures Creuses / Pleines » après le nom, uniquement si le même nom
+  est affiché sous deux options différentes (`offerOptionSuffix`) ; aucune chaîne
+  technique (`BASE`, `HC_HP`…) dans le DOM
 - Tempo / Zen Flex : le classement attend que les calendriers soient servis
   (requêtes partagées avec `useConsumptionEuroCalcs`, même clé de cache), sinon
   état « Calcul en cours sur vos relevés… »

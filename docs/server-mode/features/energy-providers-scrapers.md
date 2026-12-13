@@ -261,6 +261,21 @@ Le simulateur traite ces deux types de manière identique pour le calcul des co�
 - Exécute `update_provider()` pour tous les fournisseurs
 - Retourne un rapport global
 
+### Rafraîchissement planifié (MED-159)
+
+Côté **serveur** (gateway), `refresh_prices_task` (`services/scheduler.py`) appelle
+`update_all_providers()` **une fois par semaine** (vérification toutes les heures,
+cadence portée par le tracker `price_scrape`) : les 11 scrapers tournent sans
+intervention manuelle. Chaque fournisseur échoue indépendamment — un site en panne ne
+bloque ni les autres ni la semaine suivante.
+
+Côté **client**, les offres sont en miroir de la passerelle : aucun scraper local, le
+rafraîchissement vient de la passerelle officielle.
+
+Grilles fermées en continu (MED-159) : `close_superseded_offers` tourne après chaque
+synchro d'offres puis une fois par jour (voir `docs/specs/pages/contributes/01-offers.md`,
+« Nettoyage automatique des grilles périmées »).
+
 ### Gestion des URLs dynamiques
 
 Les URLs des scrapers sont stockées en base de données dans le champ `scraper_urls` (JSON Array).
