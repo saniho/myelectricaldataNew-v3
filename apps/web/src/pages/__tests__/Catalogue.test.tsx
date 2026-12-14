@@ -106,6 +106,53 @@ describe('Page Catalogue', () => {
     expect(tableau.getAllByText('En cours')).toHaveLength(2)
     expect(tableau.getByText('31/05/2026')).toBeInTheDocument()
     expect(tableau.getByText('01/06/2026')).toBeInTheDocument()
+
+    // Prix HC/HP visibles en clair pour les offres à tarifs horaires (Tempo)
+    expect(tableau.getByText('HC 0,1208 €/kWh')).toBeInTheDocument()
+    expect(tableau.getByText('HP 0,2416 €/kWh')).toBeInTheDocument()
+    // Offre à prix de base seule : pas de doublon HC/HP
+    expect(tableau.getByText('0,23 €/kWh')).toBeInTheDocument()
+  })
+
+  it('filtre par puissance et propose « Non renseignée »', async () => {
+    renderPage()
+    await screen.findByRole('table')
+    const user = userEvent.setup()
+
+    expect(screen.getByLabelText('Puissance:')).toBeInTheDocument()
+
+    // Les deux grilles EDF sont en 6 kVA, la Tempo n'a pas de puissance
+    await user.selectOptions(screen.getByLabelText('Puissance:'), '6')
+    expect(lignes()).toHaveLength(2)
+
+    await user.selectOptions(screen.getByLabelText('Puissance:'), 'none')
+    expect(lignes()).toHaveLength(1)
+    expect(within(screen.getByRole('table')).getByText('Tempo 2026')).toBeInTheDocument()
+
+    // Le filtre actif affiche « Réinitialiser », qui remet tout à zéro
+    await user.click(screen.getByRole('button', { name: 'Réinitialiser' }))
+    expect(screen.getByLabelText('Puissance:')).toHaveValue('all')
+    expect(lignes()).toHaveLength(3)
+  })
+
+  it('trie les offres par prix, du moins cher au plus cher', async () => {
+    renderPage()
+    await screen.findByRole('table')
+    const user = userEvent.setup()
+
+    // Tri par défaut : fournisseur (EDF avant TotalEnergies)
+    expect(within(lignes()[0]).getByText('EDF')).toBeInTheDocument()
+
+    // Prix croissant : 0,23 (grille fermée) puis 0,2416 (Tempo, repli HP) puis 0,25
+    await user.click(screen.getByText('Prix'))
+    expect(within(lignes()[0]).getByText('Tarif Bleu Printemps 2026')).toBeInTheDocument()
+    expect(within(lignes()[1]).getByText('Tempo 2026')).toBeInTheDocument()
+    expect(within(lignes()[2]).getByText('Tarif Bleu Été 2026')).toBeInTheDocument()
+
+    // Prix décroissant
+    await user.click(screen.getByText('Prix'))
+    expect(within(lignes()[0]).getByText('Tarif Bleu Été 2026')).toBeInTheDocument()
+    expect(within(lignes()[2]).getByText('Tarif Bleu Printemps 2026')).toBeInTheDocument()
   })
 
   it('filtre par recherche, fournisseur et état, puis réinitialise', async () => {

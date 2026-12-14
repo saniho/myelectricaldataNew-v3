@@ -35,7 +35,7 @@ import { toast } from '@/stores/notificationStore'
  * Route: /catalogue
  */
 
-type TriKey = 'fournisseur' | 'nom' | 'debut' | 'fin' | 'maj'
+type TriKey = 'fournisseur' | 'nom' | 'debut' | 'fin' | 'prix' | 'maj'
 
 const PAGE_SIZE = 50
 const PAGE_STEP = 100
@@ -69,19 +69,28 @@ function formatPuissance(kva: number | null | undefined): string {
   return `${kva.toLocaleString('fr-FR')} kVA`
 }
 
-/** Détail des prix pour l'infobulle : HC/HP, weekend… quand le prix de base n'est pas seul. */
-function detailPrix(offre: EnergyOffer): string | undefined {
-  const parties: string[] = []
-  if (offre.base_price !== undefined && offre.base_price !== null) parties.push(`Base ${formatPrix(offre.base_price)}`)
-  if (offre.hc_price !== undefined && offre.hc_price !== null) parties.push(`HC ${formatPrix(offre.hc_price)}`)
-  if (offre.hp_price !== undefined && offre.hp_price !== null) parties.push(`HP ${formatPrix(offre.hp_price)}`)
-  if (parties.length <= 1) return undefined
-  return parties.join(' · ')
-}
-
 function SortIcon({ column, sortColumn, sortDirection }: { column: TriKey; sortColumn: TriKey; sortDirection: 'asc' | 'desc' }) {
   if (column !== sortColumn) return <ArrowUpDown size={14} className="opacity-40" />
   return sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />
+}
+
+/** Cellule prix : prix de base, et HC/HP quand l'offre en propose (ex. Tempo). */
+function CellulePrix({ offre }: { offre: EnergyOffer }) {
+  const aBase = offre.base_price !== undefined && offre.base_price !== null
+  const aHC = offre.hc_price !== undefined && offre.hc_price !== null
+  const aHP = offre.hp_price !== undefined && offre.hp_price !== null
+  const aTarifsHoraires = aHC || aHP
+  return (
+    <td className="py-2 px-2 text-right whitespace-nowrap">
+      {(aBase || !aTarifsHoraires) && <div>{formatPrix(prixPrincipal(offre))}</div>}
+      {aTarifsHoraires && (
+        <div>
+          {aHC && <div>HC {formatPrix(offre.hc_price)}</div>}
+          {aHP && <div>HP {formatPrix(offre.hp_price)}</div>}
+        </div>
+      )}
+    </td>
+  )
 }
 
 export default function Catalogue() {
@@ -95,6 +104,7 @@ export default function Catalogue() {
   const [recherche, setRecherche] = useState('')
   const [fournisseur, setFournisseur] = useState('all')
   const [type, setType] = useState('all')
+  const [puissance, setPuissance] = useState('all')
   const [etat, setEtat] = useState<'all' | 'open' | 'closed'>('all')
   const [triColonne, setTriColonne] = useState<TriKey>('fournisseur')
   const [triSens, setTriSens] = useState<'asc' | 'desc'>('asc')
@@ -131,13 +141,34 @@ export default function Catalogue() {
     return [...distincts].sort((a, b) => offerTypeLabel(a).localeCompare(offerTypeLabel(b), 'fr'))
   }, [offres])
 
-  const filtresActifs = recherche !== '' || fournisseur !== 'all' || type !== 'all' || etat !== 'all'
+  // Puissances réellement présentes au catalogue (tri croissant), + « Non renseignée »
+  // si certaines grilles n'ont pas de puissance (contributions, offres nationales).
+  const { puissances, sansPuissance } = useMemo(() => {
+    const distinctes = new Set<number>()
+    let manquantes = 0
+    for (const offre of offres) {
+      if (offre.power_kva) distinctes.add(offre.power_kva)
+      else manquantes++
+    }
+    return { puissances: [...distinctes].sort((a, b) => a - b), sansPuissance: manquantes > 0 }
+  }, [offres])
+
+  const filtresActifs =
+    recherche !== '' ||
+    fournisseur !== 'all' ||
+    type !== 'all' ||
+    puissance !== 'all' ||
+    etat !== 'all'
 
   const offreFiltrees = useMemo(() => {
     const mot = recherche.trim().toLowerCase()
     const selection = offres.filter((offre) => {
       if (fournisseur !== 'all' && offre.provider_id !== fournisseur) return false
       if (type !== 'all' && offre.offer_type !== type) return false
+      if (puissance === 'none' && offre.power_kva) return false
+      if (puissance !== 'all' && puissance !== 'none' && String(offre.power_kva ?? '') !== puissance) {
+        return false
+      }
       const ferme = isOfferExpired(offre)
       if (etat === 'open' && ferme) return false
       if (etat === 'closed' && !ferme) return false
@@ -160,6 +191,9 @@ export default function Catalogue() {
           return offre.valid_from ?? ''
         case 'fin':
           return offre.valid_to ?? '9999'
+        case 'prix':
+          // Sans prix, la grille se place en fin de classement (comme « Fin » sans date)
+          return prixPrincipal(offre) ?? Number.POSITIVE_INFINITY
         case 'maj':
           return offre.price_updated_at ?? ''
       }
@@ -171,7 +205,7 @@ export default function Catalogue() {
       if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * sens
       return compareTexte(String(va), String(vb)) * sens
     })
-  }, [offres, recherche, fournisseur, type, etat, triColonne, triSens, nomFournisseur])
+  }, [offres, recherche, fournisseur, type, puissance, etat, triColonne, triSens, nomFournisseur])
 
   // Le tableau affiche une page de lignes : la base compte des milliers de grilles.
   const offresVisibles = offreFiltrees.slice(0, visibles)
@@ -190,19 +224,24 @@ export default function Catalogue() {
     setRecherche('')
     setFournisseur('all')
     setType('all')
+    setPuissance('all')
     setEtat('all')
     setVisibles(PAGE_SIZE)
   }
 
-  const enTete = (colonne: TriKey, libelle: string, alignement: 'left' | 'center' = 'left') => (
+  const enTete = (colonne: TriKey, libelle: string, alignement: 'left' | 'center' | 'right' = 'left') => (
     <th
       className={`py-2 px-2 text-xs font-medium text-gray-600 dark:text-gray-400 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors select-none ${
-        alignement === 'center' ? 'text-center' : 'text-left'
+        alignement === 'center' ? 'text-center' : alignement === 'right' ? 'text-right' : 'text-left'
       }`}
       onClick={() => basculerTri(colonne)}
       scope="col"
     >
-      <div className={`flex items-center gap-1 ${alignement === 'center' ? 'justify-center' : ''}`}>
+      <div
+        className={`flex items-center gap-1 ${
+          alignement === 'center' ? 'justify-center' : alignement === 'right' ? 'justify-end' : ''
+        }`}
+      >
         {libelle}
         <SortIcon column={colonne} sortColumn={triColonne} sortDirection={triSens} />
       </div>
@@ -397,6 +436,29 @@ export default function Catalogue() {
           </div>
 
           <div className="flex items-center gap-2">
+            <label className="text-xs text-gray-600 dark:text-gray-400" htmlFor="catalogue-puissance">
+              Puissance:
+            </label>
+            <select
+              id="catalogue-puissance"
+              value={puissance}
+              onChange={(e) => {
+                setPuissance(e.target.value)
+                setVisibles(PAGE_SIZE)
+              }}
+              className="input text-xs py-1 px-2 w-auto"
+            >
+              <option value="all">Toutes</option>
+              {puissances.map((kva) => (
+                <option key={kva} value={String(kva)}>
+                  {formatPuissance(kva)}
+                </option>
+              ))}
+              {sansPuissance && <option value="none">Non renseignée</option>}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
             <label className="text-xs text-gray-600 dark:text-gray-400" htmlFor="catalogue-etat">
               État:
             </label>
@@ -474,9 +536,7 @@ export default function Catalogue() {
                   </th>
                   {enTete('debut', 'Début', 'center')}
                   {enTete('fin', 'Fin', 'center')}
-                  <th className="py-2 px-2 text-xs font-medium text-gray-600 dark:text-gray-400 text-right" scope="col">
-                    Prix
-                  </th>
+                  {enTete('prix', 'Prix', 'right')}
                   {enTete('maj', 'Maj prix', 'center')}
                 </tr>
               </thead>
@@ -498,9 +558,7 @@ export default function Catalogue() {
                       <td className="py-2 px-2 text-center">
                         {ferme ? formatDate(offre.valid_to) : 'En cours'}
                       </td>
-                      <td className="py-2 px-2 text-right" title={detailPrix(offre)}>
-                        {formatPrix(prixPrincipal(offre))}
-                      </td>
+                      <CellulePrix offre={offre} />
                       <td className="py-2 px-2 text-center">{formatDate(offre.price_updated_at)}</td>
                     </tr>
                   )

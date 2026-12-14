@@ -20,7 +20,7 @@ viennent les prix affichés ailleurs (comparateur, choix d'offre d'un PDL).
 | ------------------------------- | ------ |
 | Tableau 8 colonnes              | FAIT   |
 | Recherche (nom ou fournisseur)  | FAIT   |
-| Filtres fournisseur / type / état | FAIT |
+| Filtres fournisseur / type / puissance / état | FAIT |
 | Tri par colonne                 | FAIT   |
 | Compteurs (total, actives, fermées) | FAIT |
 | Pagination « afficher plus »    | FAIT   |
@@ -51,17 +51,19 @@ viennent les prix affichés ailleurs (comparateur, choix d'offre d'un PDL).
 | Puissance   | `6 kVA`, `—` si non renseignée                              |
 | Début       | `valid_from` (jj/mm/aaaa)                                   |
 | Fin         | `En cours` si ouverte, sinon `valid_to` ; lignes fermées en texte atténué |
-| Prix        | prix de base €/kWh (repli HP puis HC), détail HC/HP en infobulle |
+| Prix        | prix de base €/kWh (repli HP puis HC) ; tarifs HC/HP affichés en clair sous le prix pour les offres horaires (ex. Tempo) |
 | Maj prix    | `price_updated_at`                                          |
 
-Tri cliquable sur Fournisseur, Offre, Début, Fin et Maj prix (icônes `ArrowUpDown` /
-`ArrowUp` / `ArrowDown`). Le tableau affiche 50 lignes puis « Afficher 100 offre(s) de
+Tri cliquable sur Fournisseur, Offre, Début, Fin, Prix et Maj prix (icônes `ArrowUpDown` /
+`ArrowUp` / `ArrowDown`) ; le prix trie sur le prix de base (repli HP puis HC), les grilles
+sans prix ferment le classement. Le tableau affiche 50 lignes puis « Afficher 100 offre(s) de
 plus » : la base en compte des milliers, aucune pagination n'existe dans le codebase.
 
 ### Filtres (FAIT)
 
 Barre standard (`docs/specs/design/components/12-filters.md`) : recherche texte
-(nom ou fournisseur), fournisseur, type, état (Toutes / Ouvertes / Fermées — règle
+(nom ou fournisseur), fournisseur, type, puissance (valeurs présentes au catalogue en
+tri croissant + « Non renseignée »), état (Toutes / Ouvertes / Fermées — règle
 `isOfferExpired`, identique au filtre de `GET /energy/offers` sans `include_history`),
 bouton « Réinitialiser » seulement quand un filtre est actif. État vide dédié, avec
 « Réinitialiser les filtres ».
