@@ -32,6 +32,7 @@ import Tempo from './pages/Tempo'
 import ZenFlex from './pages/ZenFlex'
 import EcoWatt from './pages/EcoWatt'
 import France from './pages/France'
+import Catalogue from './pages/Catalogue'
 import ConsumptionKwh from './pages/ConsumptionKwh'
 import ConsumptionEuro from './pages/ConsumptionEuro'
 import Production from './pages/Production'
@@ -361,6 +362,16 @@ function App() {
           <ProtectedRoute>
             <Layout>
               <France />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/catalogue"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <Catalogue />
             </Layout>
           </ProtectedRoute>
         }

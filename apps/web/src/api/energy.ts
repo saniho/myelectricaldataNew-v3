@@ -62,6 +62,8 @@ export interface EnergyOffer {
   // Validity period for tariff history
   valid_from?: string
   valid_to?: string
+  // Motif de clôture automatique (MED-165) : superseded | period | auto, null si jamais fermée
+  closure_reason?: string | null
   // Link to offer page
   offer_url?: string
   created_at?: string
@@ -236,6 +238,47 @@ export interface SyncStatus {
   progress: number
 }
 
+/** Compteurs du catalogue des offres (MED-165) */
+export interface OfferStats {
+  total: number
+  active: number
+  // Grilles fermées par le nettoyage automatique (règles MED-159 + repli)
+  closed_auto: number
+  // Détail par motif : superseded (remplacée), period (période finie), auto (avant MED-165)
+  closed_by_reason: Record<string, number>
+}
+
+/** Résultat du rafraîchissement local pour un fournisseur */
+export interface LocalOfferProviderResult {
+  name: string
+  success: boolean
+  offers_created: number
+  offers_updated: number
+  error: string | null
+}
+
+/** État du rafraîchissement local des offres (LOCAL_OFFERS_ENABLED) */
+export interface LocalOffersStatus {
+  enabled: boolean
+  refreshing: boolean
+  started_at: string | null
+  finished_at: string | null
+  providers: LocalOfferProviderResult[]
+  closed: Record<string, number> | null
+  error: string | null
+}
+
+/** Bilan d'un passage de scraping local */
+export interface LocalRefreshResult {
+  success: boolean
+  refreshed: number
+  failed: number
+  failures: Record<string, string>
+  closed: Record<string, number> | null
+  finished_at: string | null
+  error: string | null
+}
+
 export const energyApi = {
   // Public endpoints
 
@@ -263,6 +306,21 @@ export const energyApi = {
     if (providerId) params.provider_id = providerId
     if (includeHistory) params.include_history = true
     return apiClient.get<EnergyOffer[]>('energy/offers', params)
+  },
+
+  // Compteurs du catalogue : offres actives et grilles fermées automatiquement (MED-165)
+  getOfferStats: async () => {
+    return apiClient.get<OfferStats>('energy/offers/stats')
+  },
+
+  // État du rafraîchissement local des offres (LOCAL_OFFERS_ENABLED, MED-165)
+  getLocalOffersStatus: async () => {
+    return apiClient.get<LocalOffersStatus>('energy/offers/local-status')
+  },
+
+  // Déclenche un passage de scraping local (tous les fournisseurs, ou un seul)
+  refreshLocalOffers: async (provider?: string) => {
+    return apiClient.post<LocalRefreshResult>('energy/offers/local-refresh', provider ? { provider } : {})
   },
 
   // User endpoints

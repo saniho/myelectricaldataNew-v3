@@ -27,36 +27,37 @@ chaque section porte un titre, sauf la première (« Données »), qui suit dire
 
 ### Section Offres (tous les modes)
 
-| #   | Route      | Label   | Icône        |
-| --- | ---------- | ------- | ------------ |
-| 7   | `/tempo`   | Tempo   | `Calendar`   |
-| 8   | `/zen-flex`| Zen Flex| `CalendarDays`|
-| 9   | `/ecowatt` | EcoWatt | `Zap`        |
-| 10  | `/france`  | France  | `Activity`   |
+| #   | Route        | Label   | Icône        |
+| --- | ------------ | ------- | ------------ |
+| 7   | `/catalogue` | Catalogue | `BookOpen`  |
+| 8   | `/tempo`     | Tempo   | `Calendar`   |
+| 9   | `/zen-flex`  | Zen Flex| `CalendarDays`|
+| 10  | `/ecowatt`   | EcoWatt | `Zap`        |
+| 11  | `/france`    | France  | `Activity`   |
 
 ### Section Administration (Mode Serveur, Admin uniquement)
 
 | #    | Route                  | Label             | Notes               |
 | ---- | ---------------------- | ----------------- | ------------------- |
-| 11   | `/admin`               | Administration    | `Shield`            |
-| 11.1 | `/admin`               | → Tableau de bord |                     |
-| 11.2 | `/admin/users`         | → Utilisateurs    |                     |
-| 11.3 | `/admin/rte`           | → API RTE         |                     |
-| 11.4 | `/admin/tempo`         | → Tempo           |                     |
-| 11.5 | `/admin/ecowatt`       | → EcoWatt         |                     |
-| 11.6 | `/admin/contributions` | → Contributions   | Badge avec compteur |
-| 11.7 | `/admin/offers`        | → Offres          |                     |
-| 11.8 | `/admin/roles`         | → Rôles           |                     |
-| 11.9 | `/admin/logs`          | → Logs            |                     |
-| 12   | -                      | Vider le cache    | `Trash2` (rouge)    |
+| 12   | `/admin`               | Administration    | `Shield`            |
+| 12.1 | `/admin`               | → Tableau de bord |                     |
+| 12.2 | `/admin/users`         | → Utilisateurs    |                     |
+| 12.3 | `/admin/rte`           | → API RTE         |                     |
+| 12.4 | `/admin/tempo`         | → Tempo           |                     |
+| 12.5 | `/admin/ecowatt`       | → EcoWatt         |                     |
+| 12.6 | `/admin/contributions` | → Contributions   | Badge avec compteur |
+| 12.7 | `/admin/offers`        | → Offres          |                     |
+| 12.8 | `/admin/roles`         | → Rôles           |                     |
+| 12.9 | `/admin/logs`          | → Logs            |                     |
+| 13   | -                      | Vider le cache    | `Trash2` (rouge)    |
 
 ### Section Exports (Mode Client uniquement)
 
 | #   | Route              | Label           | Icône      |
 | --- | ------------------ | --------------- | ---------- |
-| 13  | `/home-assistant`  | Home Assistant  | `Home`     |
-| 14  | `/mqtt`            | MQTT            | `Radio`    |
-| 15  | `/victoriametrics` | VictoriaMetrics | `Database` |
+| 14  | `/home-assistant`  | Home Assistant  | `Home`     |
+| 15  | `/mqtt`            | MQTT            | `Radio`    |
+| 16  | `/victoriametrics` | VictoriaMetrics | `Database` |
 
 ### Section Système (Mode Client uniquement)
 
@@ -64,11 +65,11 @@ Réglages et diagnostic, auparavant dispersés dans les actions du bas.
 
 | #   | Route          | Label           | Icône              |
 | --- | -------------- | --------------- | ------------------ |
-| 16  | `/preferences` | Préférences     | `SlidersHorizontal`|
-| 17  | `/sante`       | Santé           | `Activity`         |
-| 18  | `/api-test`    | Test API        | `FlaskConical`     |
-| 19  | `/diagnostic`  | Diagnostic      | `ShieldCheck`      |
-| 20  | `/logs`        | Logs            | `FileText`         |
+| 17  | `/preferences` | Préférences     | `SlidersHorizontal`|
+| 18  | `/sante`       | Santé           | `Activity`         |
+| 19  | `/api-test`    | Test API        | `FlaskConical`     |
+| 20  | `/diagnostic`  | Diagnostic      | `ShieldCheck`      |
+| 21  | `/logs`        | Logs            | `FileText`         |
 
 ### Section Bas de page
 

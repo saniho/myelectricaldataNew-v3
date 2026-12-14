@@ -99,7 +99,7 @@ describe('Layout : sections du menu latéral', () => {
     renderLayout('client')
 
     const nav = desktopNav()
-    const ordre = ['Tableau de bord', 'Production', 'Bilan', 'Tempo', 'Zen Flex', 'EcoWatt', 'France',
+    const ordre = ['Tableau de bord', 'Production', 'Bilan', 'Catalogue', 'Tempo', 'Zen Flex', 'EcoWatt', 'France',
       'Home Assistant', 'MQTT', 'VictoriaMetrics', 'Préférences', 'Santé', 'Test API', 'Diagnostic', 'Logs']
     const indexes = ordre.map((label) => linkIndex(nav, label))
 

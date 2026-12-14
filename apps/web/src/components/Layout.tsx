@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { Home, LogOut, Sun, Heart, Shield, ShieldCheck, Calculator, Users, Menu, X, Calendar, CalendarDays, ChevronLeft, ChevronRight, HelpCircle, UserCircle, Zap, TrendingUp, Trash2, Scale, ChevronDown, Euro, Activity, Database, Radio, ExternalLink, SlidersHorizontal, FileText, FlaskConical } from 'lucide-react'
+import { Home, LogOut, Sun, Heart, Shield, ShieldCheck, Calculator, Users, Menu, X, Calendar, CalendarDays, ChevronLeft, ChevronRight, HelpCircle, UserCircle, Zap, TrendingUp, Trash2, Scale, ChevronDown, Euro, Activity, Database, Radio, ExternalLink, SlidersHorizontal, FileText, FlaskConical, BookOpen } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useAppMode } from '@/hooks/useAppMode'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -149,6 +149,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   ]
 
   const offerItems: MenuLink[] = [
+    { to: '/catalogue', icon: BookOpen, label: 'Catalogue' },
     { to: '/tempo', icon: Calendar, label: 'Tempo' },
     { to: '/zen-flex', icon: CalendarDays, label: 'Zen Flex' },
     { to: '/ecowatt', icon: Zap, label: 'EcoWatt' },
@@ -202,7 +203,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             : 'hover:bg-gray-100 dark:hover:bg-gray-700'
         }`}
         title={sidebarCollapsed ? item.label : ''}
-        data-tour={item.to === '/simulator' ? 'nav-simulator' : item.to === '/contribute' ? 'nav-contribute' : undefined}
+        data-tour={item.to === '/catalogue' ? 'nav-catalogue' : item.to === '/simulator' ? 'nav-simulator' : item.to === '/contribute' ? 'nav-contribute' : undefined}
       >
         <div className="relative">
           <item.icon size={20} className="flex-shrink-0" />
