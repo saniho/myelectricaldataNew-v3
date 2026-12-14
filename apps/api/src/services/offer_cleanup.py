@@ -15,7 +15,8 @@ Deux signaux, aucun supprimé (l'historique est conservé, seule la date `valid_
 
 Idempotent : ne s'applique qu'aux grilles encore ouvertes (`valid_to` absent). La
 clôture ne touche jamais `is_active`, qui est réécrit par la synchro miroir : seul
-`valid_to` survit à la synchronisation des offres (MED-159).
+`valid_to` survit à la synchronisation des offres (MED-159). `closure_reason` (MED-165)
+porte le motif — lui aussi non réécrit par la synchro — pour le compteur du catalogue.
 """
 import logging
 import re
@@ -131,6 +132,7 @@ async def close_superseded_offers(db: AsyncSession, *, now: datetime | None = No
                 continue
             # La grille précédente couvre toute la veille du successeur le plus proche
             offer.valid_to = end_of_day(min(successor_days) - timedelta(days=1))
+            offer.closure_reason = "superseded"
             counts["superseded"] += 1
 
     # --- Règle B : période déclarée finie et grille non rafraîchie ---
@@ -146,6 +148,7 @@ async def close_superseded_offers(db: AsyncSession, *, now: datetime | None = No
         if not _is_stale(offer, now):
             continue  # prix récemment rafraîchis : la grille est entretenue
         offer.valid_to = end_of_day(period_end)
+        offer.closure_reason = "period"
         counts["period"] += 1
 
     total = counts["superseded"] + counts["period"]

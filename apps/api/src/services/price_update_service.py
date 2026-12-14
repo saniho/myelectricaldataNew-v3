@@ -9,6 +9,7 @@ import logging
 from ..models import EnergyProvider, EnergyOffer
 from .price_scrapers import EDFPriceScraper, EnercoopPriceScraper, TotalEnergiesPriceScraper, PrimeoEnergiePriceScraper, EngieScraper, AlpiqScraper, AlternaScraper, EkwateurScraper, OctopusScraper, VattenfallScraper, MintEnergieScraper
 from .price_scrapers.base import OfferData
+from .offer_names import offer_line
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +61,12 @@ class PriceUpdateService:
         scraper = scraper_class(scraper_urls=None)  # type: ignore
         return scraper.scraper_urls if hasattr(scraper, 'scraper_urls') else None
 
-    async def update_all_providers(self) -> Dict[str, Any]:
+    async def update_all_providers(self, local_mode: bool = False) -> Dict[str, Any]:
         """
         Update prices for all providers
+
+        Args:
+            local_mode: MED-165 — voir `update_provider`
 
         Returns:
             Dict with update results for each provider
@@ -71,7 +75,7 @@ class PriceUpdateService:
 
         for provider_name in self.SCRAPERS.keys():
             try:
-                result = await self.update_provider(provider_name)
+                result = await self.update_provider(provider_name, local_mode=local_mode)
                 results[provider_name] = result
             except Exception as e:
                 logger.error(f"Error updating {provider_name}: {str(e)}", exc_info=True)
@@ -82,7 +86,8 @@ class PriceUpdateService:
     async def update_provider(
         self,
         provider_name: str,
-        cached_offers: List[Dict[str, Any]] | None = None
+        cached_offers: List[Dict[str, Any]] | None = None,
+        local_mode: bool = False,
     ) -> Dict[str, Any]:
         """
         Update prices for a specific provider
@@ -90,6 +95,10 @@ class PriceUpdateService:
         Args:
             provider_name: Name of the provider (EDF, Enercoop, TotalEnergies)
             cached_offers: Optional pre-scraped offers from preview (avoids re-scraping)
+            local_mode: MED-165 — offres locales (mode client) : la base mélange les grilles du
+                scraping, de la passerelle et des contributions, donc on ne remplace pas toutes les
+                offres du fournisseur. Seules les grilles de même ligne de produit absentes du
+                scraping sont fermées, et les offres existantes sont mises à jour en place.
 
         Returns:
             Dict with update results
@@ -117,14 +126,17 @@ class PriceUpdateService:
                 return {"success": False, "error": "No offers found", "offers_updated": 0}
 
             # Deactivate old offers
-            await self._deactivate_old_offers(provider.id)
+            if local_mode:
+                await self._deactivate_superseded_local(provider.id, offers)
+            else:
+                await self._deactivate_old_offers(provider.id)
 
             # Save new offers
             created_count = 0
             updated_count = 0
 
             for offer_data in offers:
-                is_new = await self._save_offer(provider.id, offer_data)
+                is_new = await self._save_offer(provider.id, offer_data, local_mode=local_mode)
                 if is_new:
                     created_count += 1
                 else:
@@ -257,36 +269,96 @@ class PriceUpdateService:
 
         logger.info(f"Deactivated {len(old_offers)} old offers for provider {provider_id}")
 
-    async def _save_offer(self, provider_id: str, offer_data: OfferData) -> bool:
+    async def _deactivate_superseded_local(
+        self, provider_id: str, offers: List[OfferData]
+    ) -> None:
+        """Ferme les grilles du fournisseur absentes du scraping local (MED-165).
+
+        Le mode local ne remplace pas toutes les offres du fournisseur (règle serveur) : la base
+        mélange des grilles de la passerelle, des contributions et du scraping. Seules les grilles
+        de même ligne de produit (`offer_line`) et même type que quelque chose que le site propose
+        encore, mais que le scraping ne renvoie plus, sont fermées — une grille d'une autre ligne
+        (un autre produit du même fournisseur) n'est jamais touchée.
+
+        La clôture pose `valid_to` et `closure_reason` sans toucher `is_active`, comme le
+        nettoyage MED-159.
+        """
+        scraped_lines: set[tuple[str, str]] = set()
+        scraped_rows: set[tuple[str, str, int | None]] = set()
+        for offer_data in offers:
+            line = offer_line(offer_data.name) or (offer_data.name or "").strip().lower()
+            scraped_lines.add((line, offer_data.offer_type))
+            scraped_rows.add((offer_data.name, offer_data.offer_type, offer_data.power_kva))
+
+        result = await self.db.execute(
+            select(EnergyOffer).where(
+                and_(
+                    EnergyOffer.provider_id == provider_id,
+                    EnergyOffer.is_active == True,  # noqa: E712
+                    EnergyOffer.valid_to.is_(None),
+                )
+            )
+        )
+        now = datetime.now(UTC)
+        closed = 0
+        for offer in result.scalars().all():
+            line = offer_line(offer.name) or (offer.name or "").strip().lower()
+            if (line, offer.offer_type) not in scraped_lines:
+                continue  # grille d'une autre ligne de produit : hors périmètre du scraping
+            if (offer.name, offer.offer_type, offer.power_kva) in scraped_rows:
+                continue  # le site la propose encore
+            offer.valid_to = now
+            offer.closure_reason = "superseded"
+            closed += 1
+
+        if closed:
+            logger.info(f"[LOCAL_OFFERS] Closed {closed} superseded offers for provider {provider_id}")
+
+    async def _save_offer(
+        self, provider_id: str, offer_data: OfferData, local_mode: bool = False
+    ) -> bool:
         """
         Save or update an offer
 
         Args:
             provider_id: Provider ID
             offer_data: Offer data to save
+            local_mode: MED-165 — met à jour en place, y compris une grille fermée que le site
+                propose de nouveau (remise en service, `closure_reason` effacé).
 
         Returns:
             bool: True if new offer created, False if updated
         """
         # Check if similar offer exists
-        result = await self.db.execute(
-            select(EnergyOffer).where(
-                and_(
-                    EnergyOffer.provider_id == provider_id,
-                    EnergyOffer.name == offer_data.name,
-                    EnergyOffer.offer_type == offer_data.offer_type,
-                    EnergyOffer.power_kva == offer_data.power_kva,
-                    EnergyOffer.is_active == True,  # noqa: E712
-                )
+        query = select(EnergyOffer).where(
+            and_(
+                EnergyOffer.provider_id == provider_id,
+                EnergyOffer.name == offer_data.name,
+                EnergyOffer.offer_type == offer_data.offer_type,
+                EnergyOffer.power_kva == offer_data.power_kva,
             )
         )
-        existing_offer = result.scalar_one_or_none()
+        if local_mode:
+            # Toutes les grilles équivalentes, active d'abord puis la plus récemment mise à jour
+            query = query.order_by(
+                EnergyOffer.is_active.desc(), EnergyOffer.updated_at.desc()
+            ).limit(1)
+            result = await self.db.execute(query)
+            existing_offer = result.scalars().first()
+        else:
+            result = await self.db.execute(
+                query.where(EnergyOffer.is_active == True)  # noqa: E712
+            )
+            existing_offer = result.scalar_one_or_none()
 
         if existing_offer:
             # Update existing offer
             for key, value in offer_data.to_dict().items():
                 if hasattr(existing_offer, key):
                     setattr(existing_offer, key, value)
+            if local_mode:
+                # Grille fermée que le site propose à nouveau : elle redevient courante
+                existing_offer.closure_reason = None
             existing_offer.updated_at = datetime.now(UTC)
             logger.debug(f"Updated offer: {offer_data.name}")
             return False

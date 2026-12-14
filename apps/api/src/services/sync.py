@@ -18,6 +18,7 @@ from sqlalchemy import select, and_, delete, func, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..adapters.myelectricaldata import GatewayResponseError, RateLimitExceededError, get_med_adapter
+from ..config import settings
 from ..models import PDL, EnergyProvider, EnergyOffer
 from ..models.ecowatt import EcoWatt
 from ..models.tempo_day import TempoDay, TempoColor
@@ -1836,9 +1837,25 @@ class SyncService:
 
         Full mirror sync: creates, updates, and DELETES local providers to match remote.
 
+        MED-165 : avec les offres locales (`LOCAL_OFFERS_ENABLED`), les fournisseurs viennent des
+        scrapers locaux — la passerelle n'est pas interrogée, sinon la synchro suivante réécraserait
+        les données scrapées.
+
         Returns:
             Dict with sync results (created, updated, unchanged, deleted counts)
         """
+        if settings.local_offers:
+            logger.info("[SYNC] Offres locales : fournisseurs locaux, synchro passerelle ignorée")
+            return {
+                "created": 0,
+                "updated": 0,
+                "unchanged": 0,
+                "deleted": 0,
+                "errors": [],
+                "skipped": True,
+                "local_mode": True,
+            }
+
         logger.info("[SYNC] Syncing energy providers from remote gateway...")
         result: dict[str, Any] = {
             "created": 0,
@@ -1955,6 +1972,19 @@ class SyncService:
         Returns:
             Dict with sync results (created, updated, unchanged, deleted counts)
         """
+        if settings.local_offers:
+            # MED-165 : les offres locales remplacent le miroir, qui écraserait les prix scrapés
+            logger.info("[SYNC] Offres locales : offres locales, synchro passerelle ignorée")
+            return {
+                "created": 0,
+                "updated": 0,
+                "unchanged": 0,
+                "deleted": 0,
+                "errors": [],
+                "skipped": True,
+                "local_mode": True,
+            }
+
         logger.info("[SYNC] Syncing energy offers from remote gateway...")
         result: dict[str, Any] = {
             "created": 0,

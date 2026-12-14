@@ -117,6 +117,30 @@ Reprise après un incident :
   `last_scheduled_sync` (début, fin, succès et erreur du dernier passage). `next_sync_at` d'un PDL
   suit le même prochain passage, données manquantes ou non.
 
+### Offres tarifaires locales (MED-165)
+
+```bash
+# Grilles tarifaires lues sur les sites des fournisseurs (défaut: false)
+LOCAL_OFFERS_ENABLED=true
+```
+
+Par défaut, les fournisseurs et les offres tarifaires proviennent de la passerelle
+(synchro miroir, comme le reste des données). Avec `LOCAL_OFFERS_ENABLED=true`, cette
+synchro miroir des fournisseurs et des offres est ignorée : les grilles sont relues
+directement sur les sites des fournisseurs par les scrapers locaux (EDF, Enercoop,
+TotalEnergies, Priméo, Engie, ALPIQ, Alterna, Ekwateur). Tempo, Zen Flex, EcoWatt et les
+données de réseau continuent d'être synchronisées avec la passerelle.
+
+- **Passage automatique** : au démarrage du conteneur, puis chaque nuit à 5h15 (avec la
+  gigue MED-164) ;
+- **Passage manuel** : bouton « Rafraîchir les prix » de la page **Catalogue**
+  (`POST /energy/offers/local-refresh`) ;
+- **Clôture des grilles remplacées** : à chaque passage, une grille de même ligne de
+  produit qui n'apparaît plus sur le site est fermée (`valid_to` à la veille, motif
+  « remplacée ») sans être désactivée — les autres grilles du fournisseur ne sont pas
+  touchées. Les grilles fermées automatiquement sont comptées par
+  `GET /energy/offers/stats` et affichées dans le catalogue de l'interface.
+
 ### Hôtes acceptés
 
 ```bash

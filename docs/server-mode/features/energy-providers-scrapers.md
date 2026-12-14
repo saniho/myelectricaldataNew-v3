@@ -270,11 +270,21 @@ intervention manuelle. Chaque fournisseur échoue indépendamment — un site en
 bloque ni les autres ni la semaine suivante.
 
 Côté **client**, les offres sont en miroir de la passerelle : aucun scraper local, le
-rafraîchissement vient de la passerelle officielle.
+rafraîchissement vient de la passerelle officielle. Le drapeau `LOCAL_OFFERS_ENABLED=true`
+(voir `docs/local-client/configuration.md`) inverse le choix pour une installation : la
+synchro miroir des fournisseurs et des offres est ignorée, `update_all_providers(local_mode=True)`
+relit les grilles sur les sites des fournisseurs au démarrage puis chaque nuit à 5h15, et un
+passage manuel est possible depuis la page **Catalogue** (`POST /energy/offers/local-refresh`).
+En mode local, `update_provider` ne remplace plus toutes les offres du fournisseur : seules
+les grilles de même ligne de produit absentes du site sont clôturées (`valid_to` à la veille,
+`closure_reason="superseded"`), sans désactivation — les autres grilles du fournisseur restent
+telles quelles.
 
 Grilles fermées en continu (MED-159) : `close_superseded_offers` tourne après chaque
 synchro d'offres puis une fois par jour (voir `docs/specs/pages/contributes/01-offers.md`,
-« Nettoyage automatique des grilles périmées »).
+« Nettoyage automatique des grilles périmées »). Depuis MED-165, chaque clôture porte son
+motif dans `energy_offers.closure_reason` (`superseded` remplacée, `period` période finie,
+`auto` avant MED-165) : c'est ce compteur que le catalogue affiche.
 
 ### Gestion des URLs dynamiques
 
@@ -319,7 +329,12 @@ Tous les scrapers implémentent un système de fallback robuste:
 ### Publics
 - `GET /energy/providers` - Liste des fournisseurs avec logos et URLs
 - `GET /energy/offers` - Liste des offres actives avec `is_active`
+- `GET /energy/offers/stats` - Compteurs du catalogue : total, actives, grilles fermées automatiquement par motif
+- `GET /energy/offers/local-status` - État du rafraîchissement local (`enabled: false` hors mode local)
 - `PUT /energy/providers/{id}` - Modification des `scraper_urls`
+
+### Authentifiés
+- `POST /energy/offers/local-refresh` - Déclenche un passage de scraping local (404 si `LOCAL_OFFERS_ENABLED` est éteint)
 
 ### Admin
 - `GET /admin/offers/preview?provider={name}` - Prévisualisation des changements

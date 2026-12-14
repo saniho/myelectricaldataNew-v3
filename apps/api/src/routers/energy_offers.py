@@ -13,6 +13,7 @@ from ..middleware import get_current_user, require_permission, require_action, r
 from ..services.email import email_service
 from ..services.slack import slack_service
 from ..services.offers import get_all_offer_types
+from ..services import local_offers
 from ..services.offer_names import clean_offer_name, offer_line
 from ..services.offer_dates import start_of_day, paris_day, end_of_day
 from ..services.custom_offers import CUSTOM_PROVIDER_ID, apply_custom_prices, ensure_custom_provider, get_custom_offer
@@ -600,6 +601,7 @@ def _offer_to_dict(o: EnergyOffer) -> dict:
         "price_updated_at": o.price_updated_at.isoformat() if o.price_updated_at else None,
         "valid_from": o.valid_from.isoformat() if o.valid_from else None,
         "valid_to": o.valid_to.isoformat() if o.valid_to else None,
+        "closure_reason": o.closure_reason,
         "offer_url": o.offer_url,
         "is_active": o.is_active,
         "created_at": o.created_at.isoformat() if o.created_at else None,
@@ -637,6 +639,70 @@ async def list_offers(
     offers = result.scalars().all()
 
     return APIResponse(success=True, data=[_offer_to_dict(o) for o in offers])
+
+
+# Offres locales : les prix viennent des scrapers locaux au lieu de la passerelle (MED-165)
+
+
+@router.get("/offers/stats", response_model=APIResponse)
+async def offers_stats(db: AsyncSession = Depends(get_db)) -> APIResponse:
+    """Compteurs du catalogue : offres actives et grilles fermées automatiquement"""
+    now = datetime.now(UTC)
+    total = (await db.execute(select(func.count()).select_from(EnergyOffer))).scalar_one()
+    active = (
+        await db.execute(
+            select(func.count())
+            .select_from(EnergyOffer)
+            .where(
+                EnergyOffer.is_active.is_(True),
+                (EnergyOffer.valid_to.is_(None)) | (EnergyOffer.valid_to >= now),
+            )
+        )
+    ).scalar_one()
+    reasons_rows = await db.execute(
+        select(EnergyOffer.closure_reason, func.count())
+        .where(EnergyOffer.closure_reason.is_not(None))
+        .group_by(EnergyOffer.closure_reason)
+    )
+    closed_by_reason: dict[str, int] = {
+        motif: nombre for motif, nombre in reasons_rows.all() if motif is not None
+    }
+
+    return APIResponse(
+        success=True,
+        data={
+            "total": total,
+            "active": active,
+            # Grilles fermées par le nettoyage automatique (règles MED-159 + repli MED-165)
+            "closed_auto": sum(closed_by_reason.values()),
+            "closed_by_reason": closed_by_reason,
+        },
+    )
+
+
+@router.get("/offers/local-status", response_model=APIResponse)
+async def offers_local_status() -> APIResponse:
+    """État du rafraîchissement local des offres (`enabled: false` hors mode local)"""
+    return APIResponse(success=True, data=local_offers.status())
+
+
+@router.post("/offers/local-refresh", response_model=APIResponse)
+async def offers_local_refresh(
+    provider: str | None = Body(None, embed=True, description="Fournisseur à rafraîchir (tous par défaut)"),
+    current_user: User = Depends(get_current_user),
+) -> APIResponse:
+    """Rafraîchit les offres depuis les sites des fournisseurs (mode local uniquement)"""
+    if not settings.local_offers:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    result = await local_offers.refresh(provider)
+    return APIResponse(
+        success=bool(result.get("success")),
+        data=result,
+        error=None
+        if result.get("success")
+        else ErrorDetail(code="LOCAL_REFRESH_FAILED", message=result.get("error") or "Échec du rafraîchissement local"),
+    )
 
 
 # Offres aux prix saisis à la main (mode client)

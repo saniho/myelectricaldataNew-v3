@@ -6,6 +6,8 @@ Runs background tasks (Europe/Paris, ~20 gateway calls a day):
 - Run scheduled exports after each sync, and every minute when due
 - Sync Tempo every hour from 7h to 23h, only while tomorrow's color is unknown
 - Sync EcoWatt at 12h15 (friday) and 17h (daily) if J+3 is incomplete
+- Close superseded tariff grids daily (MED-159), and refresh local offer prices when
+  LOCAL_OFFERS_ENABLED (MED-165, scraping local au lieu du miroir passerelle)
 
 Uses APScheduler for task scheduling.
 """
@@ -234,6 +236,24 @@ class SyncScheduler:
             replace_existing=True,
             next_run_time=_startup_run_time(),
         )
+
+        # Offres locales (MED-165) : scraping local des prix, seulement si LOCAL_OFFERS_ENABLED.
+        # Travail local (sites des fournisseurs, aucun appel passerelle), gigue MED-164 par convention
+        if settings.local_offers:
+            self._scheduler.add_job(
+                self._run_local_offers_refresh,
+                trigger=CronTrigger(hour=5, minute=15, jitter=GATEWAY_JITTER_SECONDS),
+                id="refresh_local_offers",
+                name="Refresh local offer prices (scraping)",
+                replace_existing=True,
+            )
+            self._scheduler.add_job(
+                self._run_local_offers_refresh,
+                id="refresh_local_offers_startup",
+                name="Refresh local offer prices (startup)",
+                replace_existing=True,
+                next_run_time=_startup_run_time(),
+            )
 
         self._scheduler.start()
         self._running = True
@@ -800,6 +820,29 @@ class SyncScheduler:
                 )
         except Exception as e:
             logger.error(f"[SCHEDULER] Offer cleanup failed: {e}")
+
+    async def _run_local_offers_refresh(self) -> None:
+        """Rafraîchit les offres tarifaires depuis les sites des fournisseurs (MED-165).
+
+        Cron et job de démarrage enregistrés seulement si `LOCAL_OFFERS_ENABLED` : les offres
+        viennent alors des scrapers locaux, la synchro miroir de ces tables étant ignorée.
+        """
+        if not settings.local_offers:
+            return
+        try:
+            from .services import local_offers
+
+            result = await local_offers.refresh()
+            if result.get("success"):
+                logger.info(
+                    "[SCHEDULER] Offres locales rafraîchies : %s fournisseur(s), %d grille(s) fermée(s)",
+                    result.get("refreshed", 0),
+                    sum((result.get("closed") or {}).values()),
+                )
+            else:
+                logger.warning("[SCHEDULER] Échec du rafraîchissement local : %s", result.get("error"))
+        except Exception as e:
+            logger.error(f"[SCHEDULER] Local offers refresh failed: {e}")
 
 
 # Global scheduler instance

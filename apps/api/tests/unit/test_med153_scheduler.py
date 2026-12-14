@@ -13,7 +13,7 @@ from src.services.sync import SyncService
 
 @pytest.mark.parametrize("nom_job", ["sync_all_morning", "sync_all_daytime"])
 async def test_jobs_sync_rattrapent_un_retard_raisonnable(monkeypatch, nom_job):
-    monkeypatch.setattr(module_scheduler, "settings", SimpleNamespace(CLIENT_MODE=True))
+    monkeypatch.setattr(module_scheduler, "settings", SimpleNamespace(CLIENT_MODE=True, local_offers=False))
     async def sans_effet(*args, **kwargs):
         pass
     for nom in ("_run_sync", "_run_tempo_sync", "_run_zen_flex_sync", "_run_ecowatt_sync_if_incomplete", "_run_consumption_france_sync", "_run_generation_forecast_sync"):

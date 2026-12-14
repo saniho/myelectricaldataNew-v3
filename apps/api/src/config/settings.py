@@ -80,6 +80,17 @@ class Settings(BaseSettings):
     MED_CLIENT_ID: str = ""      # Your client_id from MyElectricalData
     MED_CLIENT_SECRET: str = ""  # Your client_secret from MyElectricalData
 
+    # Offres tarifaires locales (MED-165) : mode client uniquement.
+    # True = les fournisseurs et les offres viennent des scrapers locaux (services/price_scrapers)
+    # au lieu du miroir de la passerelle, dont la synchro de ces deux tables est ignorée.
+    # False (défaut) = miroir de la passerelle, les scrapers locaux ne tournent pas.
+    LOCAL_OFFERS_ENABLED: bool = False
+
+    @property
+    def local_offers(self) -> bool:
+        """Scraping local des offres actif : mode client ET LOCAL_OFFERS_ENABLED."""
+        return self.CLIENT_MODE and self.LOCAL_OFFERS_ENABLED
+
     # API Security
     # SECRET_KEY is required in production (no default value for security)
     # In DEBUG mode, a random key is generated if not provided

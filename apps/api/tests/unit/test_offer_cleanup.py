@@ -48,11 +48,13 @@ def grille(
     prix: datetime | None = None,
     offre_type: str = "BASE",
     kva: int | None = 6,
+    **kwargs,
 ) -> EnergyOffer:
     return EnergyOffer(
         provider_id=fournisseur.id, name=nom, offer_type=offre_type, power_kva=kva,
         subscription_price=10.0, base_price=0.25,
         valid_from=debut, price_updated_at=prix if prix is not None else PRIX_VIEUX,
+        **kwargs,
     )
 
 
@@ -272,3 +274,46 @@ async def test_successeur_renomme_cloture_le_predesseur(db, gaz):
     assert nombre == 1
     assert ancienne.valid_to == energy_offers.end_of_day(datetime(2026, 8, 31).date())
     assert autre.valid_to is None
+
+
+# --- Motif de clôture (MED-165) ----------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_chaque_regle_de_cloture_pose_son_motif(db, gaz):
+    """closure_reason alimente le compteur du catalogue : chaque règle renseigne la sienne."""
+    ancienne = grille(gaz, "Ecodigo Elec Juillet 2026", datetime(2026, 6, 30, tzinfo=UTC))
+    successeur = grille(
+        gaz, "Ecodigo Elec Septembre 2026", datetime(2026, 9, 1, tzinfo=UTC), prix=PRIX_FRAIS
+    )
+    perimee = grille(gaz, "Ecodegen Elec Printemps 2026 Fixe", datetime(2026, 3, 9, tzinfo=UTC))
+    intacte = grille(gaz, "Sérénité Fixe 1 an", datetime(2026, 1, 1, tzinfo=UTC))
+    db.add_all([ancienne, successeur, perimee, intacte])
+    await db.commit()
+
+    counts = await close_superseded_offers(db, now=MAINTENANT)
+    await db.commit()
+
+    assert counts == {"superseded": 1, "period": 1}
+    assert ancienne.closure_reason == "superseded"
+    assert perimee.closure_reason == "period"
+    assert successeur.closure_reason is None
+    assert intacte.closure_reason is None
+
+
+@pytest.mark.asyncio
+async def test_le_nettoyage_ne_reouvre_jamais_une_grille_close(db, gaz):
+    """Une grille close garde son motif : le nettoyage ne s'applique qu'aux grilles ouvertes."""
+    fermee = grille(
+        gaz, "Ecodegen Elec Printemps 2026 Fixe",
+        datetime(2026, 3, 9, tzinfo=UTC),
+        valid_to=datetime(2026, 5, 31, 23, 59, tzinfo=UTC),
+        closure_reason="period",
+    )
+    db.add(fermee)
+    await db.commit()
+
+    counts = await close_superseded_offers(db, now=MAINTENANT)
+
+    assert counts == {"superseded": 0, "period": 0}
+    assert fermee.closure_reason == "period"

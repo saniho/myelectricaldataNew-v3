@@ -85,6 +85,11 @@ class EnergyOffer(Base):
     valid_from: Mapped[datetime | None] = mapped_column(TZDateTime(), nullable=True)  # Date from which this tariff is valid
     valid_to: Mapped[datetime | None] = mapped_column(TZDateTime(), nullable=True)  # Date until which this tariff is valid (NULL = current)
 
+    # Motif de clôture automatique (MED-165) : "superseded" (remplacée par une grille plus
+    # récente), "period" (période déclarée terminée), "auto" (close avant MED-165).
+    # NULL = jamais fermée par le nettoyage. Survit à la synchro miroir (champ non réécrit).
+    closure_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
     # Link to offer page
     offer_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)  # URL to the offer page on provider's website
 
