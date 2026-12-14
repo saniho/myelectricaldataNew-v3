@@ -114,6 +114,37 @@ describe('Page Catalogue', () => {
     expect(tableau.getByText('0,23 €/kWh')).toBeInTheDocument()
   })
 
+  it('affiche les prix HC/HP des offres saisonnières, Tempo et EJP', async () => {
+    // Ces grilles n'ont pas de prix de base : leurs tarifs horaires sont dans des
+    // champs dédiés et la colonne affichait « — » avant MED-165.
+    offres = [
+      {
+        ...OFFRES[0], id: 'x1', name: 'Flexi WATT 2 saisons', offer_type: 'SEASONAL',
+        base_price: undefined, hc_price: undefined, hp_price: undefined,
+        hc_price_winter: 0.162, hp_price_winter: 0.205, hc_price_summer: 0.148, hp_price_summer: 0.19,
+      },
+      {
+        ...OFFRES[0], id: 'x2', name: 'Tempo Couleur', offer_type: 'TEMPO',
+        base_price: undefined, hc_price: undefined, hp_price: undefined,
+        tempo_blue_hc: 0.1356, tempo_blue_hp: 0.1654, tempo_red_hc: 0.1615, tempo_red_hp: 0.7295,
+      },
+      {
+        ...OFFRES[0], id: 'x3', name: 'EJP Jours Normal', offer_type: 'EJP',
+        base_price: undefined, hc_price: undefined, hp_price: undefined,
+        ejp_normal: 0.144, ejp_peak: 0.4,
+      },
+    ]
+    renderPage()
+    const tableau = within(await screen.findByRole('table'))
+
+    expect(await tableau.findByText('HC hiver 0,162 €/kWh')).toBeInTheDocument()
+    expect(tableau.getByText('HP été 0,19 €/kWh')).toBeInTheDocument()
+    expect(tableau.getByText('Rouge HP 0,7295 €/kWh')).toBeInTheDocument()
+    expect(tableau.getByText('EJP pointe 0,40 €/kWh')).toBeInTheDocument()
+    // Pas de ligne « — » : la colonne porte toujours un prix lisible
+    expect(tableau.queryByText('—')).toBeNull()
+  })
+
   it('affiche les prix en français même quand l’API les renvoie en chaîne', async () => {
     // Le backend sérialise les Decimal en texte ("0.18000") : la colonne doit
     // afficher « 0,18 €/kWh » et non le texte brut (tri et virgule française).

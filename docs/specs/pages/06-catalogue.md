@@ -51,7 +51,7 @@ viennent les prix affichés ailleurs (comparateur, choix d'offre d'un PDL).
 | Puissance   | `6 kVA`, `—` si non renseignée                              |
 | Début       | `valid_from` (jj/mm/aaaa)                                   |
 | Fin         | `En cours` si ouverte, sinon `valid_to` ; lignes fermées en texte atténué |
-| Prix        | prix de base €/kWh (repli HP puis HC) ; tarifs HC/HP affichés en clair sous le prix pour les offres horaires (ex. Tempo) |
+| Prix        | prix de base €/kWh (repli HP puis HC) ; détails en clair sous le prix : HC/HP, tarifs saisonniers (hiver/été), couleurs Tempo, EJP |
 | Maj prix    | `price_updated_at`                                          |
 
 Tri cliquable sur Fournisseur, Offre, Début, Fin, Prix et Maj prix (icônes `ArrowUpDown` /
@@ -96,3 +96,6 @@ n'est pas rendu (le serveur répond 404 sur le POST).
 - L'API sérialise les prix `Decimal` en chaîne (`"0.22850"`) : `toNumber` les convertit
   au rendu et au tri, sinon la colonne afficherait le texte brut et se trierait par
   ordre alphabétique.
+- Les grilles sans prix de base (Tempo, saisonnières Enercoop, EJP) portent leurs
+  tarifs dans des champs dédiés (`tempo_*_hc/hp`, `hc/hp_price_winter|summer`,
+  `ejp_*`) : `lignesPrix` les affiche ligne à ligne, sinon la colonne resterait « — ».

@@ -54,9 +54,24 @@ function formatDate(iso: string | null | undefined): string {
   return date.toLocaleDateString('fr-FR')
 }
 
-/** Prix affiché : €/kWh, repli sur HP puis HC pour les offres sans prix de base. */
+/**
+ * Prix affiché : €/kWh, repli sur les grilles horaires puis les structures
+ * spécifiques (saisons, couleurs Tempo, EJP) pour les offres sans prix de base.
+ */
 function prixPrincipal(offre: EnergyOffer): number | undefined {
-  return toNumber(offre.base_price) ?? toNumber(offre.hp_price) ?? toNumber(offre.hc_price)
+  return (
+    toNumber(offre.base_price) ??
+    toNumber(offre.hp_price) ??
+    toNumber(offre.hc_price) ??
+    toNumber(offre.hp_price_winter) ??
+    toNumber(offre.hc_price_winter) ??
+    toNumber(offre.hp_price_summer) ??
+    toNumber(offre.hc_price_summer) ??
+    toNumber(offre.tempo_blue_hp) ??
+    toNumber(offre.tempo_blue_hc) ??
+    toNumber(offre.ejp_normal) ??
+    toNumber(offre.ejp_peak)
+  )
 }
 
 /**
@@ -68,6 +83,36 @@ function toNumber(valeur: number | string | undefined | null): number | undefine
   if (valeur === undefined || valeur === null || valeur === '') return undefined
   const nombre = typeof valeur === 'number' ? valeur : Number.parseFloat(valeur)
   return Number.isNaN(nombre) ? undefined : nombre
+}
+
+type LignePrix = { label: string; prix: number }
+
+/**
+ * Prix détaillés sous le prix principal : HC/HP simples, tarifs saisonniers
+ * (hiver/été), couleurs Tempo et EJP — aujourd'hui ces grilles s'affichaient « — ».
+ */
+function lignesPrix(offre: EnergyOffer): LignePrix[] {
+  const lignes: LignePrix[] = []
+  const ajouter = (label: string, valeur: number | string | undefined | null) => {
+    const prix = toNumber(valeur)
+    if (prix !== undefined) lignes.push({ label, prix })
+  }
+  ajouter('HC', offre.hc_price)
+  ajouter('HP', offre.hp_price)
+  ajouter('HC hiver', offre.hc_price_winter)
+  ajouter('HP hiver', offre.hp_price_winter)
+  ajouter('HC été', offre.hc_price_summer)
+  ajouter('HP été', offre.hp_price_summer)
+  ajouter('Jour pointe', offre.peak_day_price)
+  ajouter('Bleu HC', offre.tempo_blue_hc)
+  ajouter('Bleu HP', offre.tempo_blue_hp)
+  ajouter('Blanc HC', offre.tempo_white_hc)
+  ajouter('Blanc HP', offre.tempo_white_hp)
+  ajouter('Rouge HC', offre.tempo_red_hc)
+  ajouter('Rouge HP', offre.tempo_red_hp)
+  ajouter('EJP normal', offre.ejp_normal)
+  ajouter('EJP pointe', offre.ejp_peak)
+  return lignes
 }
 
 function formatPrix(prix: number | undefined): string {
@@ -85,19 +130,20 @@ function SortIcon({ column, sortColumn, sortDirection }: { column: TriKey; sortC
   return sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />
 }
 
-/** Cellule prix : prix de base, et HC/HP quand l'offre en propose (ex. Tempo). */
+/** Cellule prix : prix de base, puis le détail horaire/saisonnier/Tempo/EJP. */
 function CellulePrix({ offre }: { offre: EnergyOffer }) {
-  const base = toNumber(offre.base_price)
-  const hc = toNumber(offre.hc_price)
-  const hp = toNumber(offre.hp_price)
-  const aTarifsHoraires = hc !== undefined || hp !== undefined
+  const detail = lignesPrix(offre)
+  const aBase = toNumber(offre.base_price) !== undefined
   return (
     <td className="py-2 px-2 text-right whitespace-nowrap">
-      {(base !== undefined || !aTarifsHoraires) && <div>{formatPrix(prixPrincipal(offre))}</div>}
-      {aTarifsHoraires && (
+      {(aBase || detail.length === 0) && <div>{formatPrix(prixPrincipal(offre))}</div>}
+      {detail.length > 0 && (
         <div>
-          {hc !== undefined && <div>HC {formatPrix(hc)}</div>}
-          {hp !== undefined && <div>HP {formatPrix(hp)}</div>}
+          {detail.map(({ label, prix }) => (
+            <div key={label}>
+              {label} {formatPrix(prix)}
+            </div>
+          ))}
         </div>
       )}
     </td>
