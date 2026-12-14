@@ -194,7 +194,7 @@ export default function Sante() {
               ? 'degraded'
               : offresLocales.finished_at
                 ? 'ok'
-                : 'degraded' // activé mais jamais encore rafraîchi
+                : 'unknown' // état en mémoire, effacé au démarrage : le passage démarre sous 5 min
   let offresMsg = 'Vérification…'
   if (offresLocalesErreur) offresMsg = 'Statut indisponible'
   else if (offresLocales && !offresLocales.enabled) offresMsg = 'Désactivé — les prix viennent de la passerelle'
@@ -202,7 +202,7 @@ export default function Sante() {
   else if (offresLocales?.error) offresMsg = `Échec du dernier passage : ${offresLocales.error}`
   else if (offresEchecs > 0) offresMsg = `${offresEchecs} fournisseur(s) en échec sur ${offresTotal}`
   else if (offresLocales?.finished_at) offresMsg = `Dernier passage ${formatRelative(offresLocales.finished_at)}`
-  else if (offresLocales?.enabled) offresMsg = 'Aucun passage encore (chaque nuit vers 5h15)'
+  else if (offresLocales?.enabled) offresMsg = 'Pas encore de passage depuis le démarrage'
 
   // --- Verdict global : tout s'est bien passé ? ---
   const problemes: string[] = []

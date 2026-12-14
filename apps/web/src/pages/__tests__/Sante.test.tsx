@@ -115,6 +115,19 @@ describe('Page Santé : verdict global et offres locales', () => {
     expect(verdict().queryByText(/Offres locales/)).toBeNull()
   })
 
+  it('reste neutre juste après un démarrage (état en mémoire effacé)', async () => {
+    // Le rafraîchissement du matin n'a pas encore tourné : ce n'est pas une anomalie
+    offresLocales = {
+      enabled: true, refreshing: false, started_at: null, finished_at: null,
+      providers: [], closed: null, error: null,
+    }
+    render(<Sante />)
+
+    expect(await screen.findByText('Pas encore de passage depuis le démarrage')).toBeInTheDocument()
+    expect(await verdict().findByText('Tout est OK')).toBeInTheDocument()
+    expect(verdict().queryByText(/Offres locales/)).toBeNull()
+  })
+
   it('remonte le backend en panne dans le verdict', async () => {
     pingEnPanne = true
     render(<Sante />)
