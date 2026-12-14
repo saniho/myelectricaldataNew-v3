@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { apiClient } from '@/api/client'
+import { energyApi, type LocalOffersStatus } from '@/api/energy'
 import { pdlApi } from '@/api/pdl'
 import { syncApi, type SyncScheduledRun, type SyncStatus } from '@/api/sync'
 
@@ -19,8 +20,10 @@ import { syncApi, type SyncScheduledRun, type SyncStatus } from '@/api/sync'
  * Page « Santé » : état global du système (mode client).
  *
  * Affiche d'un coup d'œil ce qui est OK ou NOK :
+ * - verdict global (tout s'est bien passé ?) agrégé des cartes ci-dessous
  * - réponse du backend (/ping)
  * - planificateur de synchro (prochain passage + bilan du dernier, via /sync/status)
+ * - rafraîchissement local des offres (MED-165, via /energy/offers/local-status)
  * - PDL configurés (via /pdl) et prochain appel par PDL / type de donnée
  *
  * Route: /sante
@@ -81,6 +84,8 @@ export default function Sante() {
   const [lastRun, setLastRun] = useState<SyncScheduledRun | null>(null)
   const [pdls, setPdls] = useState<ConfiguredPdl[]>([])
   const [syncInfo, setSyncInfo] = useState<SyncStatus[]>([])
+  const [offresLocales, setOffresLocales] = useState<LocalOffersStatus | null>(null)
+  const [offresLocalesErreur, setOffresLocalesErreur] = useState(false)
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
@@ -141,6 +146,21 @@ export default function Sante() {
         setNextScheduledAt(null)
         setLastRun(null)
       }
+
+      // 4. Rafraîchissement local des offres (MED-165) : a-t-il bien tourné ?
+      try {
+        const response = await energyApi.getLocalOffersStatus()
+        if (response.success && response.data) {
+          setOffresLocales(response.data)
+          setOffresLocalesErreur(false)
+        } else {
+          setOffresLocales(null)
+          setOffresLocalesErreur(true)
+        }
+      } catch {
+        setOffresLocales(null)
+        setOffresLocalesErreur(true)
+      }
     } finally {
       setLoading(false)
     }
@@ -156,6 +176,50 @@ export default function Sante() {
   const rowCount =
     syncInfo.reduce((acc, s) => acc + Object.keys(s.sync_types ?? {}).length, 0) + missingPdls.length
 
+  // --- Carte « Offres locales » (MED-165) : le dernier passage de scraping a-t-il réussi ? ---
+  const offresEchecs = offresLocales?.providers.filter((p) => !p.success).length ?? 0
+  const offresTotal = offresLocales?.providers.length ?? 0
+  const offresFermees = Object.values(offresLocales?.closed ?? {}).reduce((acc, n) => acc + n, 0)
+  const offresEtat: HealthStatus = offresLocalesErreur
+    ? 'error'
+    : !offresLocales
+      ? 'unknown'
+      : !offresLocales.enabled
+        ? 'unknown' // grises : les prix viennent de la passerelle, rien à surveiller
+        : offresLocales.refreshing
+          ? 'degraded'
+          : offresLocales.error
+            ? 'error'
+            : offresEchecs > 0
+              ? 'degraded'
+              : offresLocales.finished_at
+                ? 'ok'
+                : 'degraded' // activé mais jamais encore rafraîchi
+  let offresMsg = 'Vérification…'
+  if (offresLocalesErreur) offresMsg = 'Statut indisponible'
+  else if (offresLocales && !offresLocales.enabled) offresMsg = 'Désactivé — les prix viennent de la passerelle'
+  else if (offresLocales?.refreshing) offresMsg = 'Rafraîchissement en cours…'
+  else if (offresLocales?.error) offresMsg = `Échec du dernier passage : ${offresLocales.error}`
+  else if (offresEchecs > 0) offresMsg = `${offresEchecs} fournisseur(s) en échec sur ${offresTotal}`
+  else if (offresLocales?.finished_at) offresMsg = `Dernier passage ${formatRelative(offresLocales.finished_at)}`
+  else if (offresLocales?.enabled) offresMsg = 'Aucun passage encore (chaque nuit vers 5h15)'
+
+  // --- Verdict global : tout s'est bien passé ? ---
+  const problemes: string[] = []
+  if (backend === 'error') problemes.push('Backend API')
+  if (scheduler === 'error' || scheduler === 'degraded') problemes.push('Planificateur de synchro')
+  if (offresLocalesErreur || (offresLocales?.enabled && (offresEtat === 'error' || offresEtat === 'degraded'))) {
+    problemes.push('Offres locales')
+  }
+  if (!loading && pdls.length === 0) problemes.push('Aucun PDL configuré')
+  const verdict: HealthStatus = loading
+    ? 'unknown'
+    : problemes.length === 0
+      ? 'ok'
+      : backend === 'error' || scheduler === 'error' || offresEtat === 'error'
+        ? 'error'
+        : 'degraded'
+
   return (
     <div className="space-y-6">
       <div>
@@ -168,8 +232,37 @@ export default function Sante() {
         </p>
       </div>
 
+      {/* Verdict global : tout s'est bien passé ? */}
+      <div
+        data-tour="sante-verdict"
+        role="status"
+        className={`rounded-lg border p-4 flex items-start gap-3 ${statusColor(verdict)}`}
+      >
+        {loading ? (
+          <RefreshCw size={20} className="animate-spin text-gray-400 flex-shrink-0 mt-0.5" />
+        ) : (
+          <StatusIcon status={verdict} />
+        )}
+        <div>
+          <p className="text-sm font-semibold">
+            {loading
+              ? 'Vérification de l’état du système…'
+              : verdict === 'ok'
+                ? 'Tout est OK'
+                : `${problemes.length} anomalie${problemes.length > 1 ? 's' : ''} détectée${problemes.length > 1 ? 's' : ''}`}
+          </p>
+          {!loading && (
+            <p className="text-xs mt-0.5">
+              {verdict === 'ok'
+                ? 'Backend, planificateur de synchro, offres locales et PDL sont en forme.'
+                : `À vérifier : ${problemes.join(' · ')}`}
+            </p>
+          )}
+        </div>
+      </div>
+
       {/* Cartes de statut */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className={`rounded-lg border p-4 ${statusColor(backend)}`}>
           <div className="flex items-center justify-between">
             <div>
@@ -204,6 +297,29 @@ export default function Sante() {
               <p className="text-xs text-gray-500 dark:text-gray-400">{pdls.length}</p>
             </div>
             <Database size={24} className="text-gray-500 dark:text-gray-400" />
+          </div>
+        </div>
+
+        <div className={`rounded-lg border p-4 ${statusColor(offresEtat)}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-gray-900 dark:text-white">Offres locales</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 truncate" title={offresMsg}>
+                {offresMsg}
+              </p>
+              {offresLocales?.enabled &&
+                offresLocales.finished_at &&
+                !offresLocales.refreshing &&
+                !offresLocales.error && (
+                  <p
+                    className="text-xs text-gray-600 dark:text-gray-300 mt-1"
+                    title={formatAbsolute(offresLocales.finished_at)}
+                  >
+                    {offresTotal - offresEchecs} fournisseur(s) rafraîchi(s) · {offresFermees} grille(s) fermée(s)
+                  </p>
+                )}
+            </div>
+            <StatusIcon status={offresEtat} />
           </div>
         </div>
       </div>
@@ -323,6 +439,8 @@ export default function Sante() {
         Le scheduler tourne en arrière-plan toutes les 30 min (6h-9h30), puis à 12h et 18h, avec un délai
         aléatoire pour éviter les rafales (MED-164). Le prochain appel de chaque PDL est calculé après
         chaque passage du scheduler.
+        {offresLocales?.enabled &&
+          ' Les offres locales sont rafraîchies au démarrage puis chaque nuit vers 5h15 (MED-165).'}
       </div>
 
       <button
