@@ -114,6 +114,21 @@ describe('Page Catalogue', () => {
     expect(tableau.getByText('0,23 €/kWh')).toBeInTheDocument()
   })
 
+  it('affiche les prix en français même quand l’API les renvoie en chaîne', async () => {
+    // Le backend sérialise les Decimal en texte ("0.18000") : la colonne doit
+    // afficher « 0,18 €/kWh » et non le texte brut (tri et virgule française).
+    offres = [
+      { ...OFFRES[0], id: 's1', name: 'Offre à prix texte', base_price: '0.18000' as unknown as number },
+      { ...OFFRES[0], id: 's2', name: 'Offre à prix nombre', base_price: 0.25 },
+    ]
+    renderPage()
+    const tableau = within(await screen.findByRole('table'))
+
+    expect(tableau.getByText('0,18 €/kWh')).toBeInTheDocument()
+    expect(tableau.getByText('0,25 €/kWh')).toBeInTheDocument()
+    expect(tableau.queryByText('0.18000 €/kWh')).toBeNull()
+  })
+
   it('filtre par puissance et propose « Non renseignée »', async () => {
     renderPage()
     await screen.findByRole('table')

@@ -93,3 +93,6 @@ n'est pas rendu (le serveur répond 404 sur le POST).
   `catalogue-refresh`, `catalogue-more`.
 - Les offres sont lues avec `include_history=true` : sans elles, les grilles fermées
   (et donc le compteur) seraient invisibles.
+- L'API sérialise les prix `Decimal` en chaîne (`"0.22850"`) : `toNumber` les convertit
+  au rendu et au tri, sinon la colonne afficherait le texte brut et se trierait par
+  ordre alphabétique.

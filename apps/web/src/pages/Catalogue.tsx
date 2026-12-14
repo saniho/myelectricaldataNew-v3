@@ -56,7 +56,18 @@ function formatDate(iso: string | null | undefined): string {
 
 /** Prix affiché : €/kWh, repli sur HP puis HC pour les offres sans prix de base. */
 function prixPrincipal(offre: EnergyOffer): number | undefined {
-  return offre.base_price ?? offre.hp_price ?? offre.hc_price
+  return toNumber(offre.base_price) ?? toNumber(offre.hp_price) ?? toNumber(offre.hc_price)
+}
+
+/**
+ * L'API sérialise les `Decimal` en chaîne (`"0.22850"`) : on repasse en nombre pour
+ * l'affichage français (virgule) et le tri — sans cela la colonne Prix afficherait
+ * le texte brut et se trierait par ordre alphabétique.
+ */
+function toNumber(valeur: number | string | undefined | null): number | undefined {
+  if (valeur === undefined || valeur === null || valeur === '') return undefined
+  const nombre = typeof valeur === 'number' ? valeur : Number.parseFloat(valeur)
+  return Number.isNaN(nombre) ? undefined : nombre
 }
 
 function formatPrix(prix: number | undefined): string {
@@ -76,17 +87,17 @@ function SortIcon({ column, sortColumn, sortDirection }: { column: TriKey; sortC
 
 /** Cellule prix : prix de base, et HC/HP quand l'offre en propose (ex. Tempo). */
 function CellulePrix({ offre }: { offre: EnergyOffer }) {
-  const aBase = offre.base_price !== undefined && offre.base_price !== null
-  const aHC = offre.hc_price !== undefined && offre.hc_price !== null
-  const aHP = offre.hp_price !== undefined && offre.hp_price !== null
-  const aTarifsHoraires = aHC || aHP
+  const base = toNumber(offre.base_price)
+  const hc = toNumber(offre.hc_price)
+  const hp = toNumber(offre.hp_price)
+  const aTarifsHoraires = hc !== undefined || hp !== undefined
   return (
     <td className="py-2 px-2 text-right whitespace-nowrap">
-      {(aBase || !aTarifsHoraires) && <div>{formatPrix(prixPrincipal(offre))}</div>}
+      {(base !== undefined || !aTarifsHoraires) && <div>{formatPrix(prixPrincipal(offre))}</div>}
       {aTarifsHoraires && (
         <div>
-          {aHC && <div>HC {formatPrix(offre.hc_price)}</div>}
-          {aHP && <div>HP {formatPrix(offre.hp_price)}</div>}
+          {hc !== undefined && <div>HC {formatPrix(hc)}</div>}
+          {hp !== undefined && <div>HP {formatPrix(hp)}</div>}
         </div>
       )}
     </td>
