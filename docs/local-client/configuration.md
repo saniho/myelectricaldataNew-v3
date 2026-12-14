@@ -127,8 +127,9 @@ LOCAL_OFFERS_ENABLED=true
 Par défaut, les fournisseurs et les offres tarifaires proviennent de la passerelle
 (synchro miroir, comme le reste des données). Avec `LOCAL_OFFERS_ENABLED=true`, cette
 synchro miroir des fournisseurs et des offres est ignorée : les grilles sont relues
-directement sur les sites des fournisseurs par les scrapers locaux (EDF, Enercoop,
-TotalEnergies, Priméo, Engie, ALPIQ, Alterna, Ekwateur). Tempo, Zen Flex, EcoWatt et les
+directement sur les sites des fournisseurs par les 11 scrapers locaux (EDF, Enercoop,
+TotalEnergies, Priméo, Engie, ALPIQ, Alterna, Ekwateur, Octopus, Vattenfall,
+Mint Énergie). Tempo, Zen Flex, EcoWatt et les
 données de réseau continuent d'être synchronisées avec la passerelle.
 
 - **Passage automatique** : au démarrage du conteneur, puis chaque nuit à 5h15 (avec la
