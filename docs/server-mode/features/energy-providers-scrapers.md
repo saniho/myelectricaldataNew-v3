@@ -283,7 +283,8 @@ telles quelles.
 Grilles fermées en continu (MED-159) : `close_superseded_offers` tourne après chaque
 synchro d'offres puis une fois par jour (voir `docs/specs/pages/contributes/01-offers.md`,
 « Nettoyage automatique des grilles périmées »). Depuis MED-165, chaque clôture porte son
-motif dans `energy_offers.closure_reason` (`superseded` remplacée, `period` période finie,
+motif dans `energy_offers.closure_reason` (`superseded` remplacée, `withdrawn` retirée du
+site — hors scraping, posée par migration, `period` période finie,
 `auto` avant MED-165) : c'est ce compteur que le catalogue affiche.
 
 ### Gestion des URLs dynamiques

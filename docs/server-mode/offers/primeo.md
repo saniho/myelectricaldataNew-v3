@@ -40,6 +40,18 @@ Le PDF est téléchargé (avec vérification SSL) pour confirmer qu'il existe en
 
 > **Historique** : l'ancienne grille « Fixe -20% » avait une URL retirée du site (HTTP 404) et son parseur embarquait des valeurs de prix codées en dur : chaque rafraîchissement « réussissait » avec les prix de 2025 et régénérait 17 lignes fantômes d'un nom retiré de la commercialisation. Ces lignes sont fermées (`closure_reason = 'superseded'`) par la migration `20261215_1000_d4e5f6a7b8c9_close_primeo_phantom`, qui met aussi à jour l'URL de scraping en base. Le scraper ne fabrique plus aucune offre à partir de valeurs codées en dur dans un parseur.
 
+## Offres retirees de la commercialisation
+
+Règle de fermeture : une offre est fermée si elle n'est plus disponible sur le site du fournisseur, ou si la date de fin de souscription annoncée dans ses conditions est dépassée. Le site Priméo ne commercialise plus qu'Offre Fixe Sereine (accueil, pages, CGV, tunnel de souscription) :
+
+| Ligne | État des grilles | Critère |
+|-------|------------------|---------|
+| Fixe Eco -15% (17) | les deux PDF en HTTP 404, aucune URL de remplacement | absente du site |
+| Essentielle Verte (18) | grille encore en ligne (200), sans référencement commercial | absente du site |
+| Fidélité Verte (5) | idem | absente du site |
+
+Aucune date de fin de souscription n'existe dans leurs documents (grilles, fiches descriptives « sans engagement », CGV) : seule la non-disponibilité sur le site est retenue. La migration `20261215_1200_e5f6a7b8c9d0_withdraw_primeo_offers` ferme ces 40 grilles (`valid_to` + `closure_reason = 'withdrawn'`, `is_active` intact), affiché « retirées du site » au catalogue. Aucun scraper ne les produit plus (derniers relevés : Essentielle au 08/10/2026, Fidélité et Fixe ECO au 05/02/2026) : contrairement à l'offre fantôme, rien ne peut les régénérer.
+
 ## Puissances supportees
 
 3, 6, 9, 12, 15, 18, 24, 30, 36 kVA (BASE et HC/HP, le 3 kVA est disponible en heures creuses/pleines depuis cette grille).

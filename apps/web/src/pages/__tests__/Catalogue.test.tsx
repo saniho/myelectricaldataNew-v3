@@ -35,12 +35,19 @@ const FOURNISSEURS = [
   { id: 'p2', name: 'TotalEnergies' },
 ]
 
-const STATS = { total: 3, active: 2, closed_auto: 1, closed_by_reason: { superseded: 1 } }
+const STATS: {
+  total: number
+  active: number
+  closed_auto: number
+  closed_by_reason: Record<string, number>
+} = { total: 3, active: 2, closed_auto: 1, closed_by_reason: { superseded: 1 } }
 
 const STATUS_HORS_LOCAL = {
   enabled: false, refreshing: false, started_at: null, finished_at: null,
   providers: [], closed: null, error: null,
 }
+
+let stats = STATS
 
 const renderPage = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -62,10 +69,11 @@ let offres: EnergyOffer[] = OFFRES
 beforeEach(() => {
   statusLocal = STATUS_HORS_LOCAL
   offres = OFFRES
+  stats = STATS
   vi.mocked(apiClient.get).mockReset().mockImplementation(async (path: string) => {
     if (path === 'energy/offers') return { success: true, timestamp: TS, data: offres }
     if (path === 'energy/providers') return { success: true, timestamp: TS, data: FOURNISSEURS }
-    if (path === 'energy/offers/stats') return { success: true, timestamp: TS, data: STATS }
+    if (path === 'energy/offers/stats') return { success: true, timestamp: TS, data: stats }
     if (path === 'energy/offers/local-status') return { success: true, timestamp: TS, data: statusLocal }
     throw new Error(`Chemin inattendu : ${path}`)
   })
@@ -112,6 +120,17 @@ describe('Page Catalogue', () => {
     expect(tableau.getByText('HP 0,2416 €/kWh')).toBeInTheDocument()
     // Offre à prix de base seule : pas de doublon HC/HP
     expect(tableau.getByText('0,23 €/kWh')).toBeInTheDocument()
+  })
+
+  it('libelle le motif de clôture « retirées du site » sans chaîne technique', async () => {
+    // Migration MED-165 (e5f6a7b8c9d0) : offres Priméo absentes du site du fournisseur.
+    stats = { total: 58, active: 18, closed_auto: 40, closed_by_reason: { withdrawn: 40 } }
+    renderPage()
+
+    const compteurs = within(screen.getByTestId('catalogue-stats'))
+    expect(await compteurs.findByText('40 retirées du site')).toBeInTheDocument()
+    // Jamais le code brut dans le DOM
+    expect(compteurs.queryByText('withdrawn')).toBeNull()
   })
 
   it('affiche les prix HC/HP des offres saisonnières, Tempo et EJP', async () => {

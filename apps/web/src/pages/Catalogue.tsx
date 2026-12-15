@@ -43,6 +43,7 @@ const PAGE_STEP = 100
 /** Motifs de clôture automatique, en français (aucune chaîne technique dans le DOM). */
 const MOTIFS_FERMETURE: Record<string, string> = {
   superseded: 'remplacées',
+  withdrawn: 'retirées du site',
   period: 'période finie',
   auto: 'avant classement',
 }
