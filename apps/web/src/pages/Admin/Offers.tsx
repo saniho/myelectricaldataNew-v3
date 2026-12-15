@@ -887,7 +887,7 @@ export default function Offers() {
                                 'EDF': ['Tarif Bleu (réglementé)', 'Zen Week-End (marché)'],
                                 'Enercoop': ['Grille tarifaire (PDF officiel)'],
                                 'TotalEnergies': ['Offre Essentielle (Eco Electricité)', 'Offre Verte Fixe'],
-                                'Priméo Énergie': ['Offre Fixe -20% (PDF)'],
+                                'Priméo Énergie': ['Offre Fixe Sereine (PDF)'],
                                 'Engie': ['Tarifs Engie (HelloWatt)'],
                                 'ALPIQ': ['Électricité Stable -21,5% (PDF)', 'Stable -8% + Référence -4% (PDF)'],
                                 'Alterna': ['Électricité verte 100% locale', 'Électricité verte 100% française', 'Électricité verte 100% VE'],
@@ -1908,7 +1908,7 @@ export default function Offers() {
                         ⚠️ Données de secours utilisées
                       </h4>
                       <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
-                        Le téléchargement des tarifs a échoué. Les données affichées proviennent d'une sauvegarde manuelle
+                        Les tarifs n'ont pas pu être relus automatiquement. Les données affichées proviennent d'un relevé manuel
                         et peuvent être obsolètes.
                       </p>
                       {previewData.fallback_reason && (
@@ -2466,7 +2466,7 @@ export default function Offers() {
                     'EDF': ['Tarif Bleu (réglementé)', 'Zen Week-End (marché)'],
                     'Enercoop': ['Grille tarifaire (PDF officiel)'],
                     'TotalEnergies': ['Offre Essentielle (Eco Electricité)', 'Offre Verte Fixe'],
-                    'Priméo Énergie': ['Offre Fixe -20% (PDF)'],
+                    'Priméo Énergie': ['Offre Fixe Sereine (PDF)'],
                     'Engie': ['Tarifs Engie (HelloWatt)'],
                     'ALPIQ': ['Électricité Stable -21,5% (PDF)', 'Stable -8% + Référence -4% (PDF)'],
                     'Alterna': ['Électricité verte 100% locale', 'Électricité verte 100% française', 'Électricité verte 100% VE'],

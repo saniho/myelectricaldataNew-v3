@@ -4,85 +4,63 @@
 
 ## Description
 
-Primeo Energie propose une offre a prix fixe avec -20% sur le kWh HT par rapport au TRV. Le scraper recupere les tarifs depuis un PDF officiel.
+Primeo Energie ne vend plus qu'une offre aux particuliers : **Offre Fixe Sereine**, un prix bloqué jusqu'au 31/07/2029, applicable à partir du 04/11/2026 (jusqu'à 36 kVA en Linky). Le scraper vérifie que la grille tarifaire officielle est toujours en ligne et produit les 18 grilles de prix (BASE et HC/HP) à partir d'un relevé manuel daté.
 
 ## URL Source
 
 | Offre | URL | Type |
 |-------|-----|------|
-| Offre Fixe -20% | `https://particuliers.primeo-energie.fr/wp-content/uploads/GT-Offre-Fixe-20_.pdf` | PDF |
+| Offre Fixe Sereine | `https://particuliers.primeo-energie.fr/wp-content/uploads/GT-FD_Offre-Fixe-Sereine.pdf` | PDF |
+
+L'URL est stockée en base (`energy_providers.scraper_urls`, éditable depuis l'admin) et l'URL du code sert de repli si celle de la base est morte.
 
 ## Types d'offres
 
 | Offre | Type | Description |
 |-------|------|-------------|
-| Offre Fixe -20% - Base | `BASE` | Prix bloque jusqu'au 31/12/2026, -20% kWh HT vs TRV |
-| Offre Fixe -20% - HC | `HC_HP` | Prix bloque jusqu'au 31/12/2026, -20% kWh HT vs TRV |
+| Offre Fixe Sereine - Base | `BASE` | Prix bloqué jusqu'au 31/07/2029, applicable depuis le 04/11/2026 |
+| Offre Fixe Sereine - HC/HP | `HC_HP` | Idem, option heures creuses/pleines |
 
 ## Methode de scraping
 
-### Extraction PDF avec pdfminer
+### Verification de la grille (PDF)
 
 ```python
-from pdfminer.high_level import extract_text
-text = await run_sync_in_thread(_extract_pdf_text, response.content)
+async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+    response = await client.get(pdf_url)
 ```
 
-### Structure du PDF
+Le PDF est téléchargé (avec vérification SSL) pour confirmer qu'il existe encore (`HTTP 200` + en-tête `%PDF`) et pour renseigner `offer_url` des offres.
 
-Le PDF contient 2 tableaux:
-1. **Tableau HT** (hors taxes): prix commencant a `3 kVA 8,51...`
-2. **Tableau TTC** (toutes taxes comprises): prix commencant a `3 kVA 11,74...`
+### Prix : relevé manuel (`FALLBACK_PRICES`)
 
-### Extraction des prix TTC
+**Le tableau de prix de la grille est publié en image** : `pdfminer` n'en extrait aucun texte. Les prix viennent donc de `FALLBACK_PRICES`, un relevé manuel daté du 2026-12-15 sur le PDF, qui EST la source de vérité (et non un simple repli) — il est intégralement vérifié par `tests/services/test_price_scrapers/test_primeo_scraper.py`.
 
-```python
-# Recherche du tableau TTC par pattern "3 kVA11" (11.74 EUR)
-ttc_match = re.search(r"3 kVA11[,\.](\d{2})", text)
-ttc_start = ttc_match.start()
-ttc_section = text[ttc_start:]
+`used_fallback` est donc toujours vrai pour ce fournisseur ; `fallback_reason` distingue « grille en ligne, tableau en image, prix relevés manuellement » de « grille inaccessible ».
 
-# Format concatene: "15,4715,749 kVA"
-# - 15,47 = prix HT 6 kVA
-# - 15,74 = prix TTC 6 kVA
-# - 9 = debut puissance suivante
-```
-
-### Extraction prix kWh
-
-```python
-# Prix BASE TTC
-kwh_match = re.search(r"0[,\.]163\d", text)  # 0.1634
-
-# Prix HP/HC TTC
-hp_match = re.search(r"0[,\.]173\d", text)   # 0.1736
-hc_match = re.search(r"0[,\.]138\d", text)   # 0.1380
-```
+> **Historique** : l'ancienne grille « Fixe -20% » avait une URL retirée du site (HTTP 404) et son parseur embarquait des valeurs de prix codées en dur : chaque rafraîchissement « réussissait » avec les prix de 2025 et régénérait 17 lignes fantômes d'un nom retiré de la commercialisation. Ces lignes sont fermées (`closure_reason = 'superseded'`) par la migration `20261215_1000_d4e5f6a7b8c9_close_primeo_phantom`, qui met aussi à jour l'URL de scraping en base. Le scraper ne fabrique plus aucune offre à partir de valeurs codées en dur dans un parseur.
 
 ## Puissances supportees
 
-3, 6, 9, 12, 15, 18, 24, 30, 36 kVA
+3, 6, 9, 12, 15, 18, 24, 30, 36 kVA (BASE et HC/HP, le 3 kVA est disponible en heures creuses/pleines depuis cette grille).
 
-> **Note**: Option Heures Creuses disponible a partir de 6 kVA
+## Donnees de relevé (prix TTC, 2026-12-15)
 
-## Donnees de fallback
+Prix bloqués jusqu'au 31/07/2029, hors évolution des taxes. Abonnement mensuel :
 
-Prix TTC valides a partir du 04/08/2025.
+| Puissance | BASE (abonnement / kWh) | HC/HP (abonnement / HP / HC) |
+|-----------|------------------------|------------------------------|
+| 3 kVA | 16.31 € / 0.2475 € | 21.16 € / 0.2559 € / 0.2053 € |
+| 6 kVA | 21.62 € / 0.2475 € | 21.62 € / 0.2559 € / 0.2053 € |
+| 9 kVA | 27.35 € / 0.2464 € | 27.35 € / 0.2559 € / 0.2053 € |
+| 12 kVA | 32.83 € / 0.2464 € | 32.83 € / 0.2559 € / 0.2053 € |
+| 15 kVA | 38.00 € / 0.2464 € | 38.00 € / 0.2559 € / 0.2053 € |
+| 18 kVA | 43.32 € / 0.2464 € | 43.33 € / 0.2559 € / 0.2053 € |
+| 24 kVA | 54.68 € / 0.2464 € | 54.68 € / 0.2559 € / 0.2053 € |
+| 30 kVA | 65.09 € / 0.2464 € | 65.11 € / 0.2559 € / 0.2053 € |
+| 36 kVA | 75.61 € / 0.2464 € | 75.61 € / 0.2559 € / 0.2053 € |
 
-### Offre Fixe -20% - Base (exemple 6 kVA)
-
-| Champ | Valeur |
-|-------|--------|
-| Abonnement | 15.47 EUR/mois |
-| Prix kWh | 0.1634 EUR |
-
-### Offre Fixe -20% - HC (exemple 6 kVA)
-
-| Champ | Valeur |
-|-------|--------|
-| Abonnement | 15.74 EUR/mois |
-| Prix HP | 0.1736 EUR |
-| Prix HC | 0.1380 EUR |
+`valid_from` des offres : 04/11/2026 00:00 Europe/Paris (2026-11-03 23:00 UTC) — la grille est datée, pas au premier du mois courant.
 
 ## Validation
 
@@ -92,9 +70,6 @@ Prix TTC valides a partir du 04/08/2025.
 
 ## Notes
 
-- Prix bloque jusqu'au 31/12/2026
-- -20% de reduction sur le kWh HT par rapport au TRV
-- SSL desactive pour le telechargement du PDF (probleme de certificat)
-- CTA = 21,93% de la part acheminement
-- TVA = 20%
-- Accise = 0.02998 EUR/kWh
+- Prix bloqués jusqu'au 31/07/2029
+- Relevé manuel à mettre à jour à chaque changement de grille (date dans l'en-tête de `FALLBACK_PRICES`, `CHANGELOG_SCRAPERS.md`)
+- « Hiver Serein » est une opération prime du site, pas une offre tarifaire : elle n'apparaît pas dans le catalogue

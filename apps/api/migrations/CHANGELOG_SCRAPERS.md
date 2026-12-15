@@ -1,5 +1,21 @@
 # Changelog - Energy Provider Scrapers Update
 
+## Date: 2026-12-15
+
+### Priméo Énergie : fin de l'offre fantôme « Fixe -20% »
+
+**Migration**: `20261215_1000_d4e5f6a7b8c9_close_primeo_phantom.py`
+
+- **Bug** : l'URL de la grille « Fixe -20% » était retirée du site (HTTP 404) et le parseur embarquait des prix codés en dur (relevé du 2025-12-12) : chaque rafraîchissement « réussissait » avec ces valeurs et régénérait 17 lignes sous un nom que le site ne vend plus.
+- **Site** : Priméo ne vend plus qu'une offre, **Offre Fixe Sereine** (prix bloqué jusqu'au 31/07/2029, applicable depuis le 04/11/2026), grille `GT-FD_Offre-Fixe-Sereine.pdf` — dont le tableau de prix est publié **en image** (aucun prix extractible en texte).
+- **Correctif scraper** (`primeo_scraper.py`) :
+  - URL de la grille en vigueur ; les URLs de la base passent en premier, celle du code sert de repli (une URL morte en base ne condamne plus le scraper)
+  - suppression du parseur de prix et de toutes les valeurs codées en dur : `FALLBACK_PRICES` EST le relevé manuel daté (2026-12-15), intégralement vérifié par `tests/services/test_price_scrapers/test_primeo_scraper.py`
+  - `valid_from` daté au 04/11/2026 (2026-11-03 23:00 UTC) au lieu du premier du mois courant
+  - SSL vérifié (le certificat du site est de nouveau valide), contrôle `%PDF` sur la réponse
+- **Migration** : fermeture des 17 lignes « Fixe -20% » (`valid_to` + `closure_reason = 'superseded'`, `is_active` intact MED-165) et remplacement de l'URL de scraping en base par la grille en vigueur (uniquement si elle pointe encore vers l'URL retirée).
+- **Admin** : labels d'URL mis à jour (`Offre Fixe Sereine (PDF)`), bandeau « données de secours » reformulé pour couvrir le cas « grille en ligne mais tableau illisible ».
+
 ## Date: 2025-01-22
 
 ### Summary

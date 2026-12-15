@@ -43,7 +43,7 @@ Exemples:
 | **EDF** | PDF × 2 | Tarif Bleu, Zen Week-End | 49 offres |
 | **Enercoop** | PDF | Grille tarifaire | 33 offres (5 types) |
 | **TotalEnergies** | PDF × 2 | Eco Electricité, Verte Fixe | 34 offres |
-| **Priméo Énergie** | PDF | Offre Fixe -20% | 17 offres |
+| **Priméo Énergie** | PDF | Offre Fixe Sereine | 18 offres |
 | **Engie** | Web (HelloWatt) | Référence 3 ans, Tranquillité | 34 offres |
 | **ALPIQ** | PDF | Stable et Référence | 34 offres |
 | **Alterna** | PDF × 3 | Locale, Française, VE | 34 offres |
@@ -127,17 +127,17 @@ Le simulateur traite ces deux types de manière identique pour le calcul des co�
 ### 4. Priméo Énergie (`primeo_scraper.py`)
 
 **Source**:
-- Offre Fixe -20%: `https://particuliers.primeo-energie.fr/wp-content/uploads/GT-Offre-Fixe-20_.pdf`
+- Offre Fixe Sereine: `https://particuliers.primeo-energie.fr/wp-content/uploads/GT-FD_Offre-Fixe-Sereine.pdf`
 
-**Types d'offres** (17 total):
-1. **Fixe -20%** - Prix bloqué jusqu'au 31/12/2026
+**Types d'offres** (18 total):
+1. **Offre Fixe Sereine** - Prix bloqué jusqu'au 31/07/2029, applicable depuis le 04/11/2026
    - BASE: 9 puissances (3-36 kVA)
-   - HC/HP: 8 puissances (6-36 kVA)
-   - Réduction de 20% sur le kWh HT vs TRV
+   - HC/HP: 9 puissances (3-36 kVA)
 
 **Particularité**:
-- SSL verification désactivée (`verify=False`) à cause de problèmes de certificat
-- Mécanisme de fallback robuste
+- Le tableau de prix du PDF est publié en image : aucun prix n'est extractible en texte. Les prix viennent d'un relevé manuel daté (`FALLBACK_PRICES`), intégralement vérifié par les tests — `used_fallback` est donc toujours vrai pour ce fournisseur, la raison distinguant « grille en ligne » de « grille inaccessible »
+- Une URL de scraping morte en base ne condamne pas le scraper : l'URL du code (grille en vigueur) sert de repli
+- Le scraper ne fabrique plus d'offre à partir de valeurs codées en dur dans un parseur : c'était ce qui régénérait l'offre retirée « Fixe -20% » (17 lignes fantômes fermées par la migration `20261215_1000_d4e5f6a7b8c9_close_primeo_phantom`)
 
 ### 5. Engie (`engie_scraper.py`)
 
