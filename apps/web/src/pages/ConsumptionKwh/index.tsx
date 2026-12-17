@@ -23,6 +23,7 @@ import { YearlyConsumption } from './components/YearlyConsumption'
 import { HcHpDistribution } from './components/HcHpDistribution'
 import { YearlyStatCards } from './components/YearlyStatCards'
 import { Last7DaysComparison } from './components/Last7DaysComparison'
+import { Last7DaysChart } from './components/Last7DaysChart'
 import { AnnualCurve } from './components/AnnualCurve'
 import { DetailedCurve } from '@/components/DetailedCurve'
 import { MonthlyHcHp } from './components/MonthlyHcHp'
@@ -619,6 +620,11 @@ export default function ConsumptionKwh() {
       {/* 7 derniers jours vs l'an dernier */}
       <AnimatedSection isVisible={hasDataInCache || allLoadingComplete} delay={150}>
         <Last7DaysComparison consumptionData={consumptionData} />
+      </AnimatedSection>
+
+      {/* Comparatif des 7 derniers jours : semaine précédente et N-1 */}
+      <AnimatedSection isVisible={hasDataInCache || allLoadingComplete} delay={175}>
+        <Last7DaysChart consumptionData={consumptionData} />
       </AnimatedSection>
 
       {/* Charts Section - Annual Curve */}

@@ -79,6 +79,11 @@ Page permettant aux utilisateurs de **visualiser et analyser leur consommation �
 
 - **Consommation par année** ✅ : graphiques avec comparaison mensuelle, export JSON (lignes 2180-2363)
 - **Répartition HC/HP par année** ✅ : camemberts avec onglets, totaux HC/HP, message d'info, export JSON (lignes 2026-2167)
+- **Comparatif des 7 derniers jours** ✅ : deux blocs, calculés côté client sur la mesure journalière déjà en cache (aucun appel API)
+  - `Last7DaysComparison` : tableau ou graphique des 7 derniers jours face à la même période N-1
+  - `Last7DaysChart` : graphique en barres des 7 derniers jours avec sélecteur de référence —
+    semaine précédente (fenêtre décalée de 7 jours), même période N-1 (décalée d'un an) ou les deux,
+    totaux et écarts en % ; une référence sans donnée est désactivée et non tracée
 
 #### 4. Courbe annuelle ✅
 
@@ -238,12 +243,14 @@ Page permettant aux utilisateurs de **visualiser et analyser leur consommation �
 
 Chaque section utilise une icône colorée distinctive :
 
-| Section                      | Icône         | Couleur                  |
-| ---------------------------- | ------------- | ------------------------ |
-| Statistiques de consommation | ⚡ Zap        | Ambre (`amber-500`)      |
-| Graphiques de consommation   | 📊 BarChart3  | Émeraude (`emerald-500`) |
-| Courbe de charge détaillée   | 📈 LineChart  | Indigo (`indigo-500`)    |
-| Pics de puissance maximale   | 📉 TrendingUp | Rouge (`red-500`)        |
+| Section                      | Icône              | Couleur                  |
+| ---------------------------- | ------------------ | ------------------------ |
+| Statistiques de consommation | ⚡ Zap             | Ambre (`amber-500`)      |
+| 7 derniers jours vs N-1      | 🕐 Clock           | Indigo (`indigo-500`)    |
+| Comparatif des 7 derniers jours | 📅 CalendarRange | Primaire (`primary-600`) |
+| Graphiques de consommation   | 📊 BarChart3       | Émeraude (`emerald-500`) |
+| Courbe de charge détaillée   | 📈 LineChart       | Indigo (`indigo-500`)    |
+| Pics de puissance maximale   | 📉 TrendingUp      | Rouge (`red-500`)        |
 
 ### Cartes statistiques annuelles
 
