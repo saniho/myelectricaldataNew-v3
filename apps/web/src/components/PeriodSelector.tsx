@@ -31,6 +31,7 @@ interface PeriodSelectorProps {
     label: string
     onClick: () => void
     active?: boolean
+    disabled?: boolean
     tooltip?: string
   }>
 }
@@ -394,14 +395,14 @@ export function PeriodSelector({
               <div key={index} className="relative group">
                 <button
                   onClick={shortcut.onClick}
-                  disabled={disabled}
+                  disabled={disabled || shortcut.disabled}
                   className={`
                     px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200 border flex items-center gap-1.5
                     ${shortcut.active
                       ? 'bg-primary-600 text-white dark:bg-primary-500 border-primary-600 dark:border-primary-500'
                       : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600'
                     }
-                    ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
+                    ${(disabled || shortcut.disabled) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
                   `}
                 >
                   {shortcut.label}

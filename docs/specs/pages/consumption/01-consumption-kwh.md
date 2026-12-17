@@ -79,11 +79,19 @@ Page permettant aux utilisateurs de **visualiser et analyser leur consommation �
 
 - **Consommation par année** ✅ : graphiques avec comparaison mensuelle, export JSON (lignes 2180-2363)
 - **Répartition HC/HP par année** ✅ : camemberts avec onglets, totaux HC/HP, message d'info, export JSON (lignes 2026-2167)
-- **Comparatif des 7 derniers jours** ✅ : deux blocs, calculés côté client sur la mesure journalière déjà en cache (aucun appel API)
+- **Comparatif sur fenêtre choisie** ✅ : deux blocs, calculés côté client sur la mesure journalière déjà en cache (aucun appel API)
   - `Last7DaysComparison` : tableau ou graphique des 7 derniers jours face à la même période N-1
-  - `Last7DaysChart` : courbe des 7 derniers jours avec sélecteur de référence —
-    semaine précédente (fenêtre décalée de 7 jours), même période N-1 (décalée d'un an) ou les deux,
-    totaux et écarts en % ; une référence sans donnée est désactivée et non tracée
+  - `Last7DaysChart` : courbe sur une fenêtre de dates choisie avec `PeriodSelector` (début → fin,
+    raccourcis ◀ ▶, 7/14/30 jours, semaine en cours, jours sans donnée grisés) et un sélecteur de
+    référence — période précédente de même durée (« semaine précédente » pour 7 jours), même période
+    N-1 (décalée d'un an) ou les deux, totaux et écarts en % ; une référence sans donnée est
+    désactivée et non tracée
+    - fenêtre par défaut : 7 derniers jours (fin = hier) ; maximum **92 jours**, bornée par la donnée
+      la plus ancienne en cache et par J-1
+    - un jour sans donnée **interrompt la courbe** (`null`) au lieu d'afficher 0 kWh, avec un rappel
+      « N jours sans donnée sur M » ; les totaux ne comptent que les jours réels
+    - axe en jours de la semaine jusqu'à 10 jours, en dates (`JJ/MM`) au-delà ; titre du bloc
+      « Comparatif des N derniers jours » ou « Comparatif de période » selon la fenêtre
 
 #### 4. Courbe annuelle ✅
 
