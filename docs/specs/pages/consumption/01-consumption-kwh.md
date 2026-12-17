@@ -81,7 +81,7 @@ Page permettant aux utilisateurs de **visualiser et analyser leur consommation �
 - **Répartition HC/HP par année** ✅ : camemberts avec onglets, totaux HC/HP, message d'info, export JSON (lignes 2026-2167)
 - **Comparatif des 7 derniers jours** ✅ : deux blocs, calculés côté client sur la mesure journalière déjà en cache (aucun appel API)
   - `Last7DaysComparison` : tableau ou graphique des 7 derniers jours face à la même période N-1
-  - `Last7DaysChart` : graphique en barres des 7 derniers jours avec sélecteur de référence —
+  - `Last7DaysChart` : courbe des 7 derniers jours avec sélecteur de référence —
     semaine précédente (fenêtre décalée de 7 jours), même période N-1 (décalée d'un an) ou les deux,
     totaux et écarts en % ; une référence sans donnée est désactivée et non tracée
 

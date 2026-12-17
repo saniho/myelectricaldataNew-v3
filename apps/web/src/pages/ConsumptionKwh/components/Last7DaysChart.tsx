@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarRange, TrendingDown, TrendingUp } from 'lucide-react'
 import {
-  BarChart,
-  Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -18,7 +18,8 @@ import { getIntervalLength, getReadings, getUnit, readingEnergyWh } from '@/util
  *  - la semaine précédente (même fenêtre décalée de 7 jours) ;
  *  - la même période l'année précédente (N-1).
  *
- * Le sélecteur choisit la ou les références affichées à côté des 7 derniers jours.
+ * Le sélecteur choisit la ou les références affichées à côté des 7 derniers jours,
+ * le tout en courbe (références en pointillés pour les distinguer).
  * Aucun appel API supplémentaire : tout est calculé depuis la mesure journalière
  * déjà en cache (3 ans de données).
  */
@@ -232,9 +233,12 @@ export function Last7DaysChart({ consumptionData }: Last7DaysChartProps) {
     week: 'Semaine précédente',
     year: 'Même période N-1',
   }
-  const barProps: Record<SevenDaysReference, { dataKey: SevenDaysReference; name: string; fill: string }> = {
-    week: { dataKey: 'week', name: labels.week, fill: '#f59e0b' },
-    year: { dataKey: 'year', name: labels.year, fill: '#94a3b8' },
+  const lineProps: Record<
+    SevenDaysReference,
+    { dataKey: SevenDaysReference; name: string; stroke: string; strokeDasharray: string }
+  > = {
+    week: { dataKey: 'week', name: labels.week, stroke: '#f59e0b', strokeDasharray: '6 4' },
+    year: { dataKey: 'year', name: labels.year, stroke: '#94a3b8', strokeDasharray: '6 4' },
   }
   const hints: Record<SevenDaysReference, string> = {
     week: `${frDate(addDays(model.start, -7))} → ${frDate(addDays(model.end, -7))}`,
@@ -317,11 +321,11 @@ export function Last7DaysChart({ consumptionData }: Last7DaysChartProps) {
           )}
         </div>
 
-        {/* Graphique en barres : chaque série alignée sur le jour de la semaine courant */}
+        {/* Courbe : chaque série alignée sur le jour de la semaine courant */}
         <div className="rounded-lg border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
           <div className="h-[320px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={model.chartData} barCategoryGap={10}>
+              <LineChart data={model.chartData}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} className="dark:stroke-gray-700" />
                 <XAxis
                   dataKey="day"
@@ -339,14 +343,26 @@ export function Last7DaysChart({ consumptionData }: Last7DaysChartProps) {
                   className="dark:text-gray-400"
                 />
                 <Tooltip
-                  cursor={{ fill: 'rgba(107, 114, 128, 0.08)' }}
+                  cursor={{ stroke: '#9ca3af', strokeDasharray: '3 3' }}
                   content={<ChartTooltip />}
                 />
                 <Legend verticalAlign="top" align="center" height={36} />
-                <Bar dataKey="current" name="7 derniers jours" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                {showWeek && <Bar {...barProps.week} radius={[4, 4, 0, 0]} />}
-                {showYear && <Bar {...barProps.year} radius={[4, 4, 0, 0]} />}
-              </BarChart>
+                <Line
+                  type="monotone"
+                  dataKey="current"
+                  name="7 derniers jours"
+                  stroke="#2563eb"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                  activeDot={{ r: 5 }}
+                />
+                {showWeek && (
+                  <Line {...lineProps.week} type="monotone" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                )}
+                {showYear && (
+                  <Line {...lineProps.year} type="monotone" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                )}
+              </LineChart>
             </ResponsiveContainer>
           </div>
           <p className="mt-3 text-xs text-gray-500 dark:text-gray-400 text-center">
@@ -354,8 +370,8 @@ export function Last7DaysChart({ consumptionData }: Last7DaysChartProps) {
             jour&nbsp;: la semaine précédente décalée de 7 jours, N-1 décalée d'un an.
             <br />
             Bleu : 7 derniers jours
-            {showWeek && ' • Ambre : semaine précédente'}
-            {showYear && ' • Gris : même période N-1'}
+            {showWeek && ' • Ambre en pointillés : semaine précédente'}
+            {showYear && ' • Gris en pointillés : même période N-1'}
           </p>
         </div>
       </div>

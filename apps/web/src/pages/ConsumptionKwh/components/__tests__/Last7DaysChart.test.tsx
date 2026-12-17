@@ -6,20 +6,20 @@ import { buildMeasure } from '@/utils/enedisMeasure'
 // recharts ne dessine rien sous jsdom : on capte les données et les séries que le composant lui confie
 const chart = vi.hoisted(() => ({
   data: [] as Array<Record<string, any>>,
-  bars: [] as Array<{ dataKey: string; name: string }>,
+  lines: [] as Array<{ dataKey: string; name: string; type?: string }>,
 }))
 
 vi.mock('recharts', () => {
   const Nothing = () => null
   return {
     ResponsiveContainer: ({ children }: any) => <div>{children}</div>,
-    BarChart: ({ data, children }: any) => {
+    LineChart: ({ data, children }: any) => {
       chart.data = data
-      chart.bars = []
+      chart.lines = []
       return <div>{children}</div>
     },
-    Bar: ({ dataKey, name }: any) => {
-      chart.bars.push({ dataKey, name })
+    Line: ({ dataKey, name, type }: any) => {
+      chart.lines.push({ dataKey, name, type })
       return null
     },
     XAxis: Nothing,
@@ -81,7 +81,7 @@ const fullMeasure = () => measure(windowDays(0, 2000), windowDays(-7, 1000), win
 describe('Last7DaysChart : comparatif des 7 derniers jours', () => {
   beforeEach(() => {
     chart.data = []
-    chart.bars = []
+    chart.lines = []
   })
 
   it("ne s'affiche pas sans donnée de consommation", () => {
@@ -100,10 +100,12 @@ describe('Last7DaysChart : comparatif des 7 derniers jours', () => {
     expect(screen.getByText('-33.3%')).toBeInTheDocument()
   })
 
-  it('superpose les trois séries par défaut, alignées sur le jour de la semaine', () => {
+  it('dessine trois courbes superposées par défaut, alignées sur le jour de la semaine', () => {
     render(<Last7DaysChart consumptionData={fullMeasure()} />)
 
-    expect(chart.bars.map((bar) => bar.dataKey)).toEqual(['current', 'week', 'year'])
+    expect(chart.lines.map((line) => line.dataKey)).toEqual(['current', 'week', 'year'])
+    // Aucune série en histogramme : le comparatif est tracé en courbe
+    expect(chart.lines.every((line) => line.type === 'monotone')).toBe(true)
 
     const start = iso(shiftDays(-6))
     expect(chart.data).toHaveLength(7)
@@ -118,12 +120,12 @@ describe('Last7DaysChart : comparatif des 7 derniers jours', () => {
     render(<Last7DaysChart consumptionData={fullMeasure()} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Semaine dernière' }))
-    expect(chart.bars.map((bar) => bar.dataKey)).toEqual(['current', 'week'])
+    expect(chart.lines.map((line) => line.dataKey)).toEqual(['current', 'week'])
     expect(screen.getByText('7.0 kWh')).toBeInTheDocument()
     expect(screen.queryByText('21.0 kWh')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'N-1' }))
-    expect(chart.bars.map((bar) => bar.dataKey)).toEqual(['current', 'year'])
+    expect(chart.lines.map((line) => line.dataKey)).toEqual(['current', 'year'])
     expect(screen.getByText('21.0 kWh')).toBeInTheDocument()
     expect(screen.queryByText('7.0 kWh')).not.toBeInTheDocument()
   })
@@ -135,7 +137,7 @@ describe('Last7DaysChart : comparatif des 7 derniers jours', () => {
     expect(yearButton).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Semaine dernière' })).toBeEnabled()
     // La série absente n'est jamais tracée
-    expect(chart.bars.map((bar) => bar.dataKey)).toEqual(['current', 'week'])
+    expect(chart.lines.map((line) => line.dataKey)).toEqual(['current', 'week'])
     expect(screen.queryByText('21.0 kWh')).not.toBeInTheDocument()
   })
 
@@ -151,6 +153,6 @@ describe('Last7DaysChart : comparatif des 7 derniers jours', () => {
 
     expect(screen.queryByRole('group', { name: 'Références à comparer' })).not.toBeInTheDocument()
     expect(screen.getByText('14.0 kWh')).toBeInTheDocument()
-    expect(chart.bars.map((bar) => bar.dataKey)).toEqual(['current'])
+    expect(chart.lines.map((line) => line.dataKey)).toEqual(['current'])
   })
 })
