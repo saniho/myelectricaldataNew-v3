@@ -110,6 +110,7 @@ class EnercoopPriceScraper(BasePriceScraper):
                         for offer in offers:
                             offer.offer_url = pdf_url
                         self.logger.info(f"Successfully scraped {len(offers)} Enercoop offers from PDF")
+                        self.site_read = not errors
                         return offers
         except Exception as e:
             error_msg = f"Erreur lors du scraping du PDF Enercoop : {str(e)}"

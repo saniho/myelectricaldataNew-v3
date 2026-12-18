@@ -174,6 +174,7 @@ class MintEnergieScraper(BasePriceScraper):
                 f"Scraping partiel Mint Énergie avec erreurs : {' | '.join(errors)}"
             )
 
+        self.site_read = not errors
         return all_offers
 
     def _get_offer_key_from_url(self, url: str) -> str:

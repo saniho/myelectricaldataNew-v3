@@ -4,7 +4,7 @@ from .pdl import PDL
 from .token import Token
 from .email_verification import EmailVerificationToken
 from .password_reset import PasswordResetToken
-from .energy_provider import EnergyProvider, EnergyOffer, OfferContribution, ContributionMessage
+from .energy_provider import EnergyProvider, EnergyOffer, OfferLineSighting, OfferContribution, ContributionMessage
 from .tempo_day import TempoDay, TempoColor
 from .zen_flex_day import ZenFlexDay, ZenFlexDayType
 from .ecowatt import EcoWatt
@@ -35,6 +35,7 @@ __all__ = [
     "PasswordResetToken",
     "EnergyProvider",
     "EnergyOffer",
+    "OfferLineSighting",
     "OfferContribution",
     "ContributionMessage",
     "TempoDay",

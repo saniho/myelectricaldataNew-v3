@@ -139,6 +139,7 @@ class OctopusScraper(BasePriceScraper):
         # If we got offers from scraping, return them
         if all_offers:
             self.logger.info(f"Successfully scraped {len(all_offers)} Octopus offers total")
+            self.site_read = not errors
             return all_offers
 
         # Use fallback data if scraping failed

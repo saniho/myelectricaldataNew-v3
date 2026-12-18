@@ -121,6 +121,10 @@ class PrimeoEnergiePriceScraper(BasePriceScraper):
             self.logger.info(f"Grille Priméo Énergie en ligne : {pdf_url}")
             break
 
+        # Grille atteinte (HTTP 200 + %PDF) : le site a été lu, même si les prix viennent du
+        # relevé manuel — les absences sont alors présumées réelles (retrait MED-165).
+        self.site_read = offer_url is not None
+
         fallback_offers = self._get_fallback_offers()
         if not fallback_offers:
             raise Exception(

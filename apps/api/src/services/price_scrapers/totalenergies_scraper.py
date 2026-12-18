@@ -115,6 +115,7 @@ class TotalEnergiesPriceScraper(BasePriceScraper):
 
                 if all_offers:
                     self.logger.info(f"Successfully scraped {len(all_offers)} TotalEnergies offers from PDFs")
+                    self.site_read = not errors
                     return all_offers
         except Exception as e:
             error_msg = f"Erreur lors du scraping TotalEnergies : {str(e)}"

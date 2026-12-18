@@ -109,6 +109,12 @@ async def refresh(provider: str | None = None) -> dict[str, Any]:
             return {"success": False, "finished_at": _iso(_state["finished_at"]), "error": _state["error"]}
 
         refreshed = sum(1 for result in results.values() if result.get("success"))
+        # Agrège les fermetures par retrait automatique (MED-165) signalées par chaque fournisseur
+        withdrawn_total = sum(
+            result.get("offers_closed", 0) for result in results.values() if result.get("success")
+        )
+        closed = dict(closed or {})
+        closed["withdrawn"] = withdrawn_total
         failures = {
             name: result.get("error") or "aucune offre trouvée"
             for name, result in results.items()
@@ -127,7 +133,8 @@ async def refresh(provider: str | None = None) -> dict[str, Any]:
         )
         logger.info(
             "[LOCAL_OFFERS] %d fournisseur(s) rafraîchi(s), %d grilles fermées%s",
-            refreshed, closed.get("superseded", 0) + closed.get("period", 0),
+            refreshed,
+            closed.get("superseded", 0) + closed.get("period", 0) + closed.get("withdrawn", 0),
             f", {len(failures)} en échec" if failures else "",
         )
         return {

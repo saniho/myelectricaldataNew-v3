@@ -416,7 +416,7 @@ export default function Catalogue() {
                   <span className="text-gray-700 dark:text-gray-300">{resultat.name}</span>
                   <span className="text-gray-500 dark:text-gray-400">
                     {resultat.success
-                      ? `${resultat.offers_created + resultat.offers_updated} offre(s) traitée(s)`
+                      ? `${resultat.offers_created + resultat.offers_updated + resultat.offers_closed} offre(s) traitée(s)`
                       : resultat.error ?? 'échec'}
                   </span>
                 </li>

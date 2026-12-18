@@ -127,6 +127,7 @@ class AlternaScraper(BasePriceScraper):
 
             if offers:
                 self.logger.info(f"Successfully scraped {len(offers)} Alterna offers from PDFs")
+                self.site_read = not errors
                 return offers
             else:
                 # No offers scraped from PDFs, use fallback

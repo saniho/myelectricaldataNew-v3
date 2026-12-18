@@ -14,15 +14,17 @@ interface LoadingOverlayProps {
   children?: ReactNode
   /** Intensité du flou (défaut: 8px) */
   blurIntensity?: number
+  /** Indique si les données viennent de SQLite locale */
+  fromLocalCache?: boolean
 }
 
 export function LoadingOverlay({
   message,
-  subMessage,
   dataType = 'consumption',
   isExiting = false,
   children,
-  blurIntensity = 8
+  blurIntensity = 8,
+  fromLocalCache
 }: LoadingOverlayProps) {
   // Messages par défaut selon le type de données
   const defaultMessages = {
@@ -48,8 +50,15 @@ export function LoadingOverlay({
     }
   }
 
+  // Si fromLocalCache est fourni, on personnalise le sous-message par défaut
+  const effectiveSubMessage =
+    fromLocalCache !== undefined
+      ? fromLocalCache
+        ? 'Données depuis SQLite locale'
+        : 'Données depuis la passerelle'
+      : defaultMessages[dataType as keyof typeof defaultMessages]?.subMessage || defaultMessages.consumption.subMessage
+
   const displayMessage = message || defaultMessages[dataType].message
-  const displaySubMessage = subMessage || defaultMessages[dataType].subMessage
 
   // Si pas d'enfants, afficher le loading simple
   if (!children) {
@@ -57,7 +66,7 @@ export function LoadingOverlay({
       <div className={`flex flex-col items-center justify-center min-h-[400px] py-12 ${isExiting ? 'animate-fadeOut' : 'animate-fadeIn'}`}>
         <LoadingCard
           message={displayMessage}
-          subMessage={displaySubMessage}
+          subMessage={effectiveSubMessage}
           isExiting={isExiting}
         />
         <LoadingStyles />
@@ -84,7 +93,7 @@ export function LoadingOverlay({
       <div className="absolute inset-0 flex items-center justify-center bg-white/30 dark:bg-gray-900/30 backdrop-blur-sm">
         <LoadingCard
           message={displayMessage}
-          subMessage={displaySubMessage}
+          subMessage={effectiveSubMessage}
           isExiting={isExiting}
         />
       </div>

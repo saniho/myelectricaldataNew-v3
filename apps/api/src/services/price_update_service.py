@@ -2,7 +2,7 @@
 from typing import Dict, List, Any
 from datetime import datetime, UTC
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, text
 import uuid
 import logging
 
@@ -12,6 +12,18 @@ from .price_scrapers.base import OfferData
 from .offer_names import offer_line
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_datetime(value: Any) -> datetime | None:
+    """Reparse une date lue en SQL brut (`text()` ne convertit pas sur SQLite)."""
+    if value is None or isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
 
 
 class PriceUpdateService:
@@ -112,6 +124,10 @@ class PriceUpdateService:
             # Get or create provider
             provider = await self._get_or_create_provider(provider_name)
 
+            # True seulement si le site a été lu intégralement ce passage (MED-165) ;
+            # le chemin « offres en cache » ne prouve rien sur le site.
+            site_read = False
+
             # Use cached offers if provided, otherwise scrape
             if cached_offers:
                 logger.info(f"Using {len(cached_offers)} cached offers for {provider_name}")
@@ -121,6 +137,7 @@ class PriceUpdateService:
                 scraper_class = self.SCRAPERS[provider_name]
                 scraper = scraper_class(scraper_urls=provider.scraper_urls)  # type: ignore
                 offers = await scraper.scrape()
+                site_read = bool(getattr(scraper, "site_read", False))
 
             if not offers:
                 return {"success": False, "error": "No offers found", "offers_updated": 0}
@@ -136,17 +153,25 @@ class PriceUpdateService:
             updated_count = 0
 
             for offer_data in offers:
-                is_new = await self._save_offer(provider.id, offer_data, local_mode=local_mode)
+                is_new = await self._save_offer(
+                    provider.id, offer_data, local_mode=local_mode, record_sighting=site_read
+                )
                 if is_new:
                     created_count += 1
                 else:
                     updated_count += 1
 
+            # Détection automatique du retrait (MED-165) : seuls les produits jamais vus
+            # lors d'une lecture live réussie du site sont fermés après N absences consécutives.
+            closed_count = 0
+            if local_mode and site_read:
+                closed_count = await self._process_withdrawal_detection(provider.id, offers)
+
             await self.db.commit()
 
             logger.info(
                 f"Successfully updated {provider_name}: "
-                f"{created_count} created, {updated_count} updated"
+                f"{created_count} created, {updated_count} updated, {closed_count} closed"
             )
 
             return {
@@ -154,6 +179,7 @@ class PriceUpdateService:
                 "provider": provider_name,
                 "offers_created": created_count,
                 "offers_updated": updated_count,
+                "offers_closed": closed_count,
                 "total_offers": len(offers),
                 "updated_at": datetime.now(UTC).isoformat(),
             }
@@ -315,7 +341,11 @@ class PriceUpdateService:
             logger.info(f"[LOCAL_OFFERS] Closed {closed} superseded offers for provider {provider_id}")
 
     async def _save_offer(
-        self, provider_id: str, offer_data: OfferData, local_mode: bool = False
+        self,
+        provider_id: str,
+        offer_data: OfferData,
+        local_mode: bool = False,
+        record_sighting: bool = False,
     ) -> bool:
         """
         Save or update an offer
@@ -325,6 +355,10 @@ class PriceUpdateService:
             offer_data: Offer data to save
             local_mode: MED-165 — met à jour en place, y compris une grille fermée que le site
                 propose de nouveau (remise en service, `closure_reason` effacé).
+            record_sighting: MED-165 — enregistrer la vue de cette ligne dans `offer_sightings`.
+                Vrai seulement quand le site a réellement été lu ce passage (jamais depuis le
+                cache) : le compteur d'absences de la règle de retrait ne s'appuie que sur
+                des vues constatées sur le site.
 
         Returns:
             bool: True if new offer created, False if updated
@@ -360,6 +394,11 @@ class PriceUpdateService:
                 # Grille fermée que le site propose à nouveau : elle redevient courante
                 existing_offer.closure_reason = None
             existing_offer.updated_at = datetime.now(UTC)
+
+            # Enregistre la vue de cette ligne lors d'un scraping réussi (MED-165)
+            if record_sighting:
+                await self._upsert_sighting(provider_id, offer_data)
+
             logger.debug(f"Updated offer: {offer_data.name}")
             return False
         else:
@@ -370,8 +409,179 @@ class PriceUpdateService:
                 **offer_data.to_dict(),
             )
             self.db.add(offer)
+
+            # Enregistre la vue de cette nouvelle ligne (MED-165)
+            if record_sighting:
+                await self._upsert_sighting(provider_id, offer_data)
+
             logger.debug(f"Created offer: {offer_data.name}")
             return True
+
+    async def _upsert_sighting(self, provider_id: str, offer_data: OfferData) -> None:
+        """Enregistre (ou met à jour) la vue d'une ligne de produit lors d'un scraping réussi (MED-165).
+
+        Seules les lignes vues par le scraper sont candidates à la fermeture automatique :
+        cela protège les contributions utilisateur et les lignes jamais produites par un scraper.
+        La clé est `(offer_line, offer_type)` : une puissance retirée du site retire toute la ligne.
+        """
+        line = offer_line(offer_data.name) or (offer_data.name or "").strip().lower()
+        now = datetime.now(UTC)
+
+        # Upsert dans offer_sightings (table créée par la migration f7a8b9c0d1e2)
+        await self.db.execute(
+            text(
+                """
+                INSERT INTO offer_sightings (provider_id, offer_line, offer_type,
+                                             last_seen_at, miss_count, first_missed_at)
+                VALUES (:provider_id, :offer_line, :offer_type, :last_seen_at, 0, NULL)
+                ON CONFLICT (provider_id, offer_line, offer_type) DO UPDATE SET
+                    last_seen_at = excluded.last_seen_at,
+                    miss_count = 0,
+                    first_missed_at = NULL,
+                    last_missed_at = NULL
+                """
+            ),
+            {
+                "provider_id": provider_id,
+                "offer_line": line,
+                "offer_type": offer_data.offer_type,
+                "last_seen_at": now,
+            },
+        )
+
+    async def _process_withdrawal_detection(self, provider_id: str, offers: List[OfferData]) -> int:
+        """Détection automatique des offres retirées du site (MED-165, règle « absente du site »).
+
+        Pour chaque ligne de produit (`offer_line` + `offer_type`) active en base mais absente
+        du scraping courant :
+        - si la ligne a déjà été vue au moins une fois lors d'un scraping réussi,
+          on incrémente `miss_count` ;
+        - à 3 absences consécutives, toutes les grilles de la ligne sont fermées avec
+          `closure_reason="withdrawn"` (motif « retirées du site ») ;
+        - si la ligne réapparaît, `miss_count` repart à 0 et les grilles sont réactivées.
+
+        N'est appelé que lorsque le scraping a réussi sur TOUTES les sources du fournisseur
+        (`site_read`) : une lecture partielle ou un repli ne prouve rien sur l'absence.
+        Ne ferme jamais les contributions utilisateur ni les lignes jamais vues par un
+        scraper (pas de sighting = hors périmètre).
+        Retourne le nombre d'offres fermées.
+        """
+        now = datetime.now(UTC)
+        closed = 0
+
+        # Lignes présentes sur le site lors de ce scraping réussi
+        scraped_lines: set[tuple[str, str]] = set()
+        for offer_data in offers:
+            line = offer_line(offer_data.name) or (offer_data.name or "").strip().lower()
+            scraped_lines.add((line, offer_data.offer_type))
+
+        # Offres actives de ce fournisseur
+        result = await self.db.execute(
+            select(EnergyOffer).where(
+                and_(
+                    EnergyOffer.provider_id == provider_id,
+                    EnergyOffer.is_active == True,  # noqa: E712
+                    EnergyOffer.valid_to.is_(None),
+                )
+            )
+        )
+        active_offers = list(result.scalars().all())
+
+        # Lignes déjà vues par le passé pour ce fournisseur (table offer_sightings).
+        # `text()` ne convertit pas les dates sur SQLite : on les reparse en datetime.
+        sightings_rows = await self.db.execute(
+            text(
+                "SELECT offer_line, offer_type, miss_count, first_missed_at, last_missed_at "
+                "FROM offer_sightings WHERE provider_id = :provider_id"
+            ),
+            {"provider_id": provider_id},
+        )
+        sightings: dict[tuple[str, str], Dict[str, Any]] = {}
+        for row in sightings_rows.all():
+            sightings[(row.offer_line, row.offer_type)] = {
+                "miss_count": row.miss_count,
+                "first_missed_at": _parse_datetime(row.first_missed_at),
+                "last_missed_at": _parse_datetime(row.last_missed_at),
+            }
+
+        # Regroupe les offres actives par ligne de produit
+        by_line: dict[tuple[str, str], list[EnergyOffer]] = {}
+        for offer in active_offers:
+            line = offer_line(offer.name) or (offer.name or "").strip().lower()
+            by_line.setdefault((line, offer.offer_type), []).append(offer)
+
+        for key, offers_of_line in by_line.items():
+            if key in scraped_lines:
+                # Ligne proposée par le site : on remet le compteur d'absence à zéro,
+                # et on rouvre une ligne fermée par retrait (réapparition).
+                sighting = sightings.get(key)
+                if sighting is not None and sighting["miss_count"] > 0:
+                    await self.db.execute(
+                        text(
+                            "UPDATE offer_sightings SET last_seen_at = :now, "
+                            "miss_count = 0, first_missed_at = NULL, last_missed_at = NULL "
+                            "WHERE provider_id = :provider_id AND offer_line = :offer_line "
+                            "AND offer_type = :offer_type"
+                        ),
+                        {
+                            "now": now,
+                            "provider_id": provider_id,
+                            "offer_line": key[0],
+                            "offer_type": key[1],
+                        },
+                    )
+                    for offer in offers_of_line:
+                        if offer.closure_reason == "withdrawn":
+                            offer.closure_reason = None
+                            offer.valid_to = None
+                            offer.is_active = True
+                continue
+
+            sighting = sightings.get(key)
+            if sighting is None:
+                # Ligne jamais vue par un scraping réussi : contribution utilisateur ou
+                # grille jamais produite par le scraper — hors périmètre de la règle.
+                continue
+
+            # Absence confirmée : une absence par jour maximum, pour qu'un rafraîchissement
+            # manuel répété ne ferme pas une ligne en quelques minutes.
+            last_missed = sighting["last_missed_at"]
+            deja_comptee_aujourdhui = last_missed is not None and last_missed.date() == now.date()
+            if deja_comptee_aujourdhui:
+                new_miss_count = sighting["miss_count"]
+            else:
+                new_miss_count = sighting["miss_count"] + 1
+                await self.db.execute(
+                    text(
+                        "UPDATE offer_sightings SET miss_count = :miss_count, "
+                        "first_missed_at = :first_missed_at, last_missed_at = :last_missed_at "
+                        "WHERE provider_id = :provider_id AND offer_line = :offer_line "
+                        "AND offer_type = :offer_type"
+                    ),
+                    {
+                        "miss_count": new_miss_count,
+                        "first_missed_at": sighting["first_missed_at"] or now,
+                        "last_missed_at": now,
+                        "provider_id": provider_id,
+                        "offer_line": key[0],
+                        "offer_type": key[1],
+                    },
+                )
+
+            # 3 absences consécutives : la ligne n'est plus vendue sur le site
+            if new_miss_count >= 3:
+                for offer in offers_of_line:
+                    offer.valid_to = now
+                    offer.closure_reason = "withdrawn"
+                    offer.is_active = False
+                    closed += 1
+                logger.info(
+                    f"[LOCAL_OFFERS] Closed {len(offers_of_line)} withdrawn offer(s) "
+                    f"({offers_of_line[0].name}) for provider {provider_id} "
+                    f"after {new_miss_count} consecutive misses"
+                )
+
+        return closed
 
     async def get_active_offers(self, provider_name: str | None = None) -> List[EnergyOffer]:
         """

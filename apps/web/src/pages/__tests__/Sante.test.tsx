@@ -38,8 +38,8 @@ const OFFRES_OK: LocalOffersStatus = {
   started_at: '2026-12-14T05:15:00Z',
   finished_at: '2026-12-14T05:19:00Z',
   providers: [
-    { name: 'EDF', success: true, offers_created: 1, offers_updated: 48, error: null },
-    { name: 'Enercoop', success: true, offers_created: 0, offers_updated: 33, error: null },
+    { name: 'EDF', success: true, offers_created: 1, offers_updated: 48, offers_closed: 0, error: null },
+    { name: 'Enercoop', success: true, offers_created: 0, offers_updated: 33, offers_closed: 0, error: null },
   ],
   closed: { superseded: 2, period: 0 },
   error: null,
@@ -93,7 +93,7 @@ describe('Page Santé : verdict global et offres locales', () => {
     offresLocales = {
       ...OFFRES_OK,
       finished_at: '2026-12-14T05:19:00Z',
-      providers: [{ name: 'EDF', success: false, offers_created: 0, offers_updated: 0, error: 'site injoignable' }],
+      providers: [{ name: 'EDF', success: false, offers_created: 0, offers_updated: 0, offers_closed: 0, error: 'site injoignable' }],
       closed: null,
       error: 'Aucun fournisseur rafraîchi : EDF (site injoignable)',
     }

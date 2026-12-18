@@ -70,6 +70,7 @@ class EkwateurScraper(BasePriceScraper):
                         for offer in offers:
                             offer.offer_url = url
                         self.logger.info(f"Successfully scraped {len(offers)} Ekwateur offers from website")
+                        self.site_read = not errors
                         return offers
         except Exception as e:
             error_msg = f"Erreur lors du scraping du site Ekwateur : {str(e)}"

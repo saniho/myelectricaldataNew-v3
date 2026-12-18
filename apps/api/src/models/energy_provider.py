@@ -100,6 +100,35 @@ class EnergyOffer(Base):
     )
 
 
+class OfferLineSighting(Base):
+    """Vue d'une ligne de produit sur le site d'un fournisseur (MED-165, retrait auto).
+
+    Une ligne = (offer_line, offer_type), indépendante de la puissance : quand un produit
+    disparaît du site, toutes ses grilles de puissance disparaissent ensemble.
+
+    Seules les lignes déjà vues au moins une fois par un scraping réussi sont trackées :
+    les contributions utilisateur et les lignes jamais produites par un scraper n'y
+    figurent donc jamais et ne peuvent pas être fermées par la règle de retrait.
+    `miss_count` compte les absences consécutives (remis à 0 à chaque vue) ; à 3 absences,
+    la ligne est fermée avec `closure_reason="withdrawn"`.
+    """
+
+    __tablename__ = "offer_sightings"
+
+    provider_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("energy_providers.id", ondelete="CASCADE"), primary_key=True
+    )
+    offer_line: Mapped[str] = mapped_column(String(255), primary_key=True)
+    offer_type: Mapped[str] = mapped_column(String(50), primary_key=True)
+
+    last_seen_at: Mapped[datetime] = mapped_column(TZDateTime(), nullable=False)
+    miss_count: Mapped[int] = mapped_column(default=0, nullable=False)
+    first_missed_at: Mapped[datetime | None] = mapped_column(TZDateTime(), nullable=True)
+    # Dernier passage ayant compté une absence : une journée ne compte qu'une absence,
+    # pour qu'un rafraîchissement manuel répété ne ferme pas une ligne en quelques minutes.
+    last_missed_at: Mapped[datetime | None] = mapped_column(TZDateTime(), nullable=True)
+
+
 class OfferContribution(Base):
     """Community contribution for energy offers"""
 

@@ -73,7 +73,10 @@ bouton « Réinitialiser » seulement quand un filtre est actif. État vide déd
 `GET /energy/offers/stats` : total, actives (`is_active` et période non finie), et
 **fermées automatiquement** (`closure_reason` non nul) avec le détail en français :
 `superseded` → « remplacées », `withdrawn` → « retirées du site » (offre absente du
-site du fournisseur, migration `e5f6a7b8c9d0`), `period` → « période finie »,
+site du fournisseur : migration `e5f6a7b8c9d0` pour les grilles déjà retirées au
+2026-12-15, puis détection automatique à chaque passage local — 3 jours d'absence
+consécutive, voir `docs/server-mode/features/energy-providers-scrapers.md`,
+« Retrait automatique des offres plus vendues »), `period` → « période finie »,
 `auto` → « avant classement » (repli de la migration MED-165).
 
 ### Rafraîchissement local (FAIT, MED-165)

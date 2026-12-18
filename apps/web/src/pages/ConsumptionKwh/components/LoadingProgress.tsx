@@ -29,6 +29,21 @@ export function LoadingProgress({
   const [isProgressExpanded, setIsProgressExpanded] = useState(false)
   const [wasManuallyExpanded, setWasManuallyExpanded] = useState(false)
 
+  // Détermine l'origine des données : SQLite locale ou passerelle
+  const getCacheOrigin = (resp?: any): string => {
+    if (!resp?.success || !resp?.data) return ''
+    const data = resp.data as any
+    // Vérifie le champ _from_local_cache ajouté par le backend (local_data.py, routers/enedis_client.py)
+    const fromCache = data?._from_local_cache
+    if (fromCache === true) return 'SQLite locale'
+    if (fromCache === false) return 'Passerelle'
+    // Sinon, pas d'indicateur : on suppose cache passage si data présente
+    return 'Inconnu'
+  }
+
+  const consumptionCacheOrigin = getCacheOrigin(consumptionResponse)
+  const maxPowerCacheOrigin = getCacheOrigin(maxPowerResponse)
+
   // Auto-collapse when loading completes (but only if NOT manually expanded)
   useEffect(() => {
     if (allLoadingComplete && isProgressExpanded && !wasManuallyExpanded) {
@@ -165,7 +180,11 @@ export function LoadingProgress({
               {consumptionResponse?.success === false && consumptionResponse?.error?.message ? (
                 <span className="text-red-600 dark:text-red-400">{consumptionResponse.error.message}</span>
               ) : (
-                'Récupération des données de consommation depuis le cache ou l\'API Enedis'
+                consumptionCacheOrigin ? (
+                  `Récupération des données de consommation ${consumptionCacheOrigin} ${!isLoadingConsumption ? '(terminé)' : ''}`
+                ) : (
+                  'Récupération des données de consommation depuis le cache ou l\'API Enedis'
+                )
               )}
             </p>
           </div>
@@ -211,7 +230,11 @@ export function LoadingProgress({
               {maxPowerResponse?.success === false && maxPowerResponse?.error?.message ? (
                 <span className="text-red-600 dark:text-red-400">{maxPowerResponse.error.message}</span>
               ) : (
-                'Récupération des données de puissance maximum depuis le cache ou l\'API Enedis'
+                maxPowerCacheOrigin ? (
+                  `Récupération des données de puissance maximale ${maxPowerCacheOrigin} ${!isLoadingPower ? '(terminé)' : ''}`
+                ) : (
+                  'Récupération des données de puissance maximum depuis le cache ou l\'API Enedis'
+                )
               )}
             </p>
           </div>

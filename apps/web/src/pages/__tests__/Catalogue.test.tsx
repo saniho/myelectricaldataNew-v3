@@ -305,7 +305,7 @@ describe('Page Catalogue', () => {
   it('rafraîchit les prix depuis les sites des fournisseurs en mode local', async () => {
     statusLocal = {
       enabled: true, refreshing: false, started_at: null, finished_at: '2026-12-14T05:20:00Z',
-      providers: [{ name: 'EDF', success: true, offers_created: 1, offers_updated: 0, error: null }],
+      providers: [{ name: 'EDF', success: true, offers_created: 1, offers_updated: 0, offers_closed: 0, error: null }],
       closed: { superseded: 1 }, error: null,
     }
     renderPage()

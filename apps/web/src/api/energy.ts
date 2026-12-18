@@ -254,6 +254,7 @@ export interface LocalOfferProviderResult {
   success: boolean
   offers_created: number
   offers_updated: number
+  offers_closed: number
   error: string | null
 }
 

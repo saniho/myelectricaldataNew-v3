@@ -13,11 +13,11 @@ import pytest
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from src.config import settings
-from src.models import Base, EnergyOffer, EnergyProvider
+from src.models import Base, EnergyOffer, EnergyProvider, OfferLineSighting
 from src.routers.energy_offers import offers_local_refresh, offers_local_status, offers_stats
 from src.scheduler import GATEWAY_JITTER_SECONDS, SyncScheduler
 from src.services import local_offers
@@ -34,7 +34,7 @@ USER = SimpleNamespace(id="user-1")
 async def engine(tmp_path) -> AsyncIterator:
     """Base SQLite partagée : les sessions du test et du rafraîchissement doivent se voir."""
     eng = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'offres_locales.db'}")
-    tables = [EnergyProvider.__table__, EnergyOffer.__table__]
+    tables = [EnergyProvider.__table__, EnergyOffer.__table__, OfferLineSighting.__table__]
     async with eng.begin() as conn:
         await conn.run_sync(lambda sync: Base.metadata.create_all(sync, tables=tables))
     yield eng
@@ -106,6 +106,8 @@ class FauxScraper:
     """Scraper de test : renvoie `offres` sans toucher au réseau."""
 
     offres: list[OfferData] = []
+    # True = le site a été lu complètement (les absences sont alors des preuves)
+    site_read: bool = True
 
     def __init__(self, scraper_urls=None):
         self.scraper_urls = scraper_urls
@@ -202,7 +204,7 @@ async def test_le_refresh_rafraichit_puis_clot_les_grilles_remplacees(db, engine
 
     assert result["success"] is True
     assert result["refreshed"] == 1
-    assert result["closed"] == {"superseded": 1, "period": 0}
+    assert result["closed"] == {"superseded": 1, "period": 0, "withdrawn": 0}
     # Le passage a travaillé dans sa propre session : on relit la ligne du test
     await db.refresh(ancienne)
     await db.refresh(successeur)
@@ -346,6 +348,256 @@ async def test_hors_mode_local_on_remplace_toutes_les_offres(db, monkeypatch):
     assert result["offers_created"] == 1
     assert remplacée.is_active is False and remplacée.valid_to is not None
     assert autre.is_active is False and autre.valid_to is not None
+
+
+# --- Retrait automatique (MED-165, règle « absente du site ») -----------------
+
+
+async def _sighting(
+    db: AsyncSession,
+    edf: EnergyProvider,
+    line: str,
+    offer_type: str = "BASE",
+    miss_count: int = 0,
+    first_missed_at: datetime | None = None,
+    last_missed_at: datetime | None = None,
+) -> None:
+    """Pose (ou réinitialise) un sighting pour simuler des passages de scraping précédents."""
+    await db.execute(
+        text(
+            "INSERT INTO offer_sightings (provider_id, offer_line, offer_type, "
+            "last_seen_at, miss_count, first_missed_at, last_missed_at) "
+            "VALUES (:provider_id, :line, :offer_type, :now, :miss, :first, :last) "
+            "ON CONFLICT (provider_id, offer_line, offer_type) DO UPDATE SET "
+            "miss_count = excluded.miss_count, first_missed_at = excluded.first_missed_at, "
+            "last_missed_at = excluded.last_missed_at"
+        ),
+        {
+            "provider_id": edf.id,
+            "line": line,
+            "offer_type": offer_type,
+            "now": MAINTENANT,
+            "miss": miss_count,
+            "first": first_missed_at,
+            "last": last_missed_at,
+        },
+    )
+    await db.commit()
+
+
+async def _sighting_de(db: AsyncSession, edf: EnergyProvider, line: str, offer_type: str = "BASE"):
+    """Lit un sighting pour vérifier son compteur d'absence."""
+    row = (
+        await db.execute(
+            text(
+                "SELECT miss_count FROM offer_sightings WHERE provider_id = :provider_id "
+                "AND offer_line = :line AND offer_type = :offer_type"
+            ),
+            {"provider_id": edf.id, "line": line, "offer_type": offer_type},
+        )
+    ).first()
+    assert row is not None, f"sighting absent pour {line}"
+    return row.miss_count
+
+
+async def _jour_suivant(db: AsyncSession, edf: EnergyProvider, line: str, offer_type: str = "BASE") -> None:
+    """Simule le passage du jour suivant : une absence déjà comptée redevient comptable."""
+    await db.execute(
+        text(
+            "UPDATE offer_sightings SET last_missed_at = :hier "
+            "WHERE provider_id = :provider_id AND offer_line = :line AND offer_type = :offer_type"
+        ),
+        {
+            "hier": datetime.now(UTC) - timedelta(days=1),
+            "provider_id": edf.id,
+            "line": line,
+            "offer_type": offer_type,
+        },
+    )
+    await db.commit()
+
+
+async def test_une_ligne_absente_trois_fois_est_fermee_comme_retiree(db, monkeypatch):
+    """Ligne vue sur le site puis absente 3 jours consécutifs : fermée « retirées du site »."""
+    edf = await fournisseur(db)
+    presente = grille(edf, "Tarif Bleu Été 2026")
+    absente = grille(edf, "Zen Fixe")
+    db.add_all([presente, absente])
+    await db.commit()
+    monkeypatch.setitem(PriceUpdateService.SCRAPERS, "EDF", FauxScraper)
+
+    tarif_bleu = OfferData(
+        name="Tarif Bleu Été 2026", offer_type="BASE", power_kva=6, subscription_price=12.0
+    )
+    zen_fixe = OfferData(name="Zen Fixe", offer_type="BASE", power_kva=6, subscription_price=12.0)
+
+    # Jour 1 : les deux lignes sont vendues sur le site — rien n'est fermé
+    FauxScraper.offres = [tarif_bleu, zen_fixe]
+    premier = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+    assert premier["success"] is True and premier["offers_closed"] == 0
+    assert absente.valid_to is None
+    assert (await _sighting_de(db, edf, "zen fixe")) == 0
+
+    # Jours 2 à 4 : Zen Fixe n'est plus sur le site
+    FauxScraper.offres = [tarif_bleu]
+    for _ in range(3):
+        dernier = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+        assert dernier["success"] is True
+        await _jour_suivant(db, edf, "zen fixe")
+
+    # 3 absences consécutives : la ligne est fermée, la ligne restante est intacte
+    assert dernier["offers_closed"] == 1
+    assert absente.valid_to is not None
+    assert absente.closure_reason == "withdrawn"
+    assert absente.is_active is False
+    assert presente.valid_to is None and presente.is_active is True
+    assert (await _sighting_de(db, edf, "zen fixe")) == 3
+
+
+async def test_une_ligne_jamais_vue_par_le_scraper_n_est_pas_fermee(db, monkeypatch):
+    """Contribution utilisateur ou ligne étrangère au scraper : jamais fermée par la règle."""
+    edf = await fournisseur(db)
+    contribution = grille(edf, "Mon offre perso")
+    tarif_bleu = grille(edf, "Tarif Bleu Été 2026")
+    db.add_all([contribution, tarif_bleu])
+    await db.commit()
+
+    FauxScraper.offres = [
+        OfferData(name="Tarif Bleu Été 2026", offer_type="BASE", power_kva=6, subscription_price=12.0)
+    ]
+    monkeypatch.setitem(PriceUpdateService.SCRAPERS, "EDF", FauxScraper)
+
+    for _ in range(3):
+        result = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+
+    assert result["success"] is True and result["offers_closed"] == 0
+    assert contribution.valid_to is None and contribution.is_active is True
+
+
+async def test_un_scraping_partiel_ne_compte_pas_les_absences(db, monkeypatch):
+    """Lecture partielle du site (`site_read` faux) : une absence ne prouve rien."""
+    edf = await fournisseur(db)
+    absente = grille(edf, "Zen Fixe")
+    db.add(absente)
+    await db.commit()
+    await _sighting(db, edf, "zen fixe")
+
+    # Le scraper renvoie bien des offres (lecture partielle), mais sans Zen Fixe
+    FauxScraper.offres = [
+        OfferData(name="Tarif Bleu Été 2026", offer_type="BASE", power_kva=6, subscription_price=12.0)
+    ]
+    FauxScraper.site_read = False
+    monkeypatch.setitem(PriceUpdateService.SCRAPERS, "EDF", FauxScraper)
+    try:
+        for _ in range(3):
+            result = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+            await _jour_suivant(db, edf, "zen fixe")
+
+        assert result["success"] is True and result["offers_closed"] == 0
+        assert (await _sighting_de(db, edf, "zen fixe")) == 0
+        assert absente.valid_to is None and absente.is_active is True
+    finally:
+        FauxScraper.site_read = True
+        FauxScraper.offres = []
+
+
+async def test_une_ligne_reproposee_est_reouverte(db, monkeypatch):
+    """Une ligne fermée pour retrait réapparaît sur le site : elle redevient courante."""
+    edf = await fournisseur(db)
+    fermee = grille(
+        edf,
+        "Zen Fixe",
+        valid_to=MAINTENANT - timedelta(days=2),
+        closure_reason="withdrawn",
+        is_active=False,
+    )
+    db.add(fermee)
+    await db.commit()
+    await _sighting(
+        db, edf, "zen fixe",
+        miss_count=3,
+        first_missed_at=MAINTENANT - timedelta(days=3),
+        last_missed_at=MAINTENANT - timedelta(days=1),
+    )
+
+    FauxScraper.offres = [
+        OfferData(name="Zen Fixe", offer_type="BASE", power_kva=6, subscription_price=12.0)
+    ]
+    monkeypatch.setitem(PriceUpdateService.SCRAPERS, "EDF", FauxScraper)
+
+    result = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+
+    assert result["success"] is True and result["offers_closed"] == 0
+    assert fermee.valid_to is None
+    assert fermee.closure_reason is None
+    assert fermee.is_active is True
+    # Le compteur d'absence repart à zéro
+    assert (await _sighting_de(db, edf, "zen fixe")) == 0
+
+
+async def test_une_absence_ne_compte_qu_une_fois_par_jour(db, monkeypatch):
+    """Un rafraîchissement manuel répété le même jour ne cumule pas les absences."""
+    edf = await fournisseur(db)
+    absente = grille(edf, "Zen Fixe")
+    db.add(absente)
+    await db.commit()
+    # Absence déjà comptée aujourd'hui : 2 absences sur les 3 requises
+    await _sighting(
+        db, edf, "zen fixe", miss_count=2, last_missed_at=datetime.now(UTC)
+    )
+
+    FauxScraper.offres = [
+        OfferData(name="Tarif Bleu Été 2026", offer_type="BASE", power_kva=6, subscription_price=12.0)
+    ]
+    monkeypatch.setitem(PriceUpdateService.SCRAPERS, "EDF", FauxScraper)
+    try:
+        for _ in range(3):
+            result = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+
+        # Le compteur n'a pas bougé et la ligne est toujours ouverte
+        assert result["success"] is True and result["offers_closed"] == 0
+        assert (await _sighting_de(db, edf, "zen fixe")) == 2
+        assert absente.valid_to is None and absente.is_active is True
+
+        # Le jour suivant, l'absence compte à nouveau et atteint le seuil
+        await _jour_suivant(db, edf, "zen fixe")
+        result = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+
+        assert result["offers_closed"] == 1
+        assert absente.closure_reason == "withdrawn"
+        assert (await _sighting_de(db, edf, "zen fixe")) == 3
+    finally:
+        FauxScraper.offres = []
+
+
+async def test_les_offres_en_cache_ne_creent_pas_de_sighting(db, monkeypatch):
+    """Le chemin « offres en cache » ne lit pas le site : aucune vue n'est enregistrée."""
+    edf = await fournisseur(db)
+    db.add(grille(edf, "Tarif Bleu Été 2026"))
+    await db.commit()
+
+    result = await PriceUpdateService(db).update_provider(
+        "EDF",
+        local_mode=True,
+        cached_offers=[
+            {
+                "name": "Zen Fixe",
+                "offer_type": "BASE",
+                "power_kva": 6,
+                "subscription_price": 12.0,
+            }
+        ],
+    )
+
+    assert result["success"] is True
+    # Jamais vu sur le site (cache seulement) : aucun sighting, donc aucune fermeture possible
+    rows = (
+        await db.execute(
+            text("SELECT offer_line FROM offer_sightings WHERE provider_id = :provider_id"),
+            {"provider_id": edf.id},
+        )
+    ).all()
+    assert rows == []
 
 
 # --- API du catalogue --------------------------------------------------------

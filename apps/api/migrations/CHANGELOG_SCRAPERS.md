@@ -1,5 +1,73 @@
 # Changelog - Energy Provider Scrapers Update
 
+## Date: 2026-12-16
+
+### Détection automatique des offres retirées du site (MED-165)
+
+**Migration**: `20261216_1200_f7a8b9c0d1e2_offer_sightings.py`
+
+- **Règle** : une offre est fermée si elle n'est plus disponible sur le site du
+  fournisseur, ou si sa date de fin de souscription est dépassée. Le premier critère
+  devient **automatique** : plus besoin d'une migration à la main pour chaque retrait.
+- **Table `offer_sightings`** : une ligne de produit `(provider_id, offer_line,
+  offer_type)` vue lors d'un scraping réussi est trackée (`last_seen_at`, `miss_count`,
+  `first_missed_at`, `last_missed_at`).
+- **Drapeau `site_read`** (base + 11 scrapers) : `True` seulement si toutes les sources
+  du fournisseur ont été lues sans erreur. Sans lui, une absence ne prouve rien et le
+  compteur ne bouge pas (repli Enercoop/Ekwateur/Vattenfall, lecture partielle EDF…).
+  Priméo : `site_read = offer_url is not None` (grille en ligne, prix relevés manuels).
+- **Seuil 3 absences consécutives, granularité journalière** : un rafraîchissement
+  manuel répété le même jour ne cumule qu'une absence — fermeture au plus tôt après 3
+  jours. Fermeture : `closure_reason='withdrawn'` (« retirées du site »), toutes les
+  grilles de la ligne.
+- **Réouverture** : ligne de nouveau vendue → `valid_to`/`closure_reason` vidés,
+  `is_active` à vrai, compteur remis à zéro.
+- **Garanties** : jamais les contributions utilisateur ni les lignes que le scraper n'a
+  jamais produites (pas de sighting = hors périmètre) ; `offers_closed` remonte dans la
+  réponse de `POST /energy/offers/local-refresh` et le total du panneau Catalogue.
+- **Tests** : 5 scénarios dans `tests/unit/test_offres_locales.py` (fermeture à 3 jours,
+  ligne jamais vue préservée, lecture partielle sans effet, réouverture, une absence
+  par jour).
+
+### Audit des 11 fournisseurs : offres plus vendues sur leur site
+
+**Migration**: `20261216_1300_b3c4d5e6f7a8_withdraw_audit_offers.py`
+
+- **Méthode** : chaque scraper exécuté puis son output comparé aux lignes ouvertes en
+  base (70 entrées présumées absentes sur 8 fournisseurs), puis **vérification manuelle
+  de chaque ligne sur le site officiel** du fournisseur (renommages, options
+  d'un produit courant et offres toujours vendues exclus).
+- **Confirmés retirés (lot 1 — `closure_reason='withdrawn'`)** :
+  - **EDF « Tempo »** (8 grilles 6-36 kVA, TEMPO) : l'offre autonome n'existe plus,
+    l'option Tempo est rattachée à Tarif Bleu (le scraper produit bien
+    `Tarif Bleu [TEMPO]`, jamais `Tempo` — aucun risque de régénération) ;
+  - **Octopus « UFC 2025 »** (9 grilles 3-36 kVA, BASE) : opération groupe UFC Que
+    Choisir clôturée le 20/12/2025 (page officielle « L'opération … est officiellement
+    terminée »), aucune édition 2026 ;
+  - **TotalEnergies** : `Access`, `Fixe 2 ans Electricité`, `Standard Fixe Electricité`,
+    `Online (ancienne offre)` — bannière officielle « L'offre X n'est plus disponible » ;
+  - **ALPIQ** : `Électricité Eco`, `Électricité Horizon` — aucune trace sur le site,
+    fiches en 404, absentes du tunnel de souscription.
+- **Zombies de renommage (lot 3 — `closure_reason='superseded'`)** : l'ancien nom n'est
+  plus vendu, le produit vit sous un nouveau nom déjà produit par le scraper :
+  Enercoop `BasicWatt` / `FlexiWatt` et ses variantes, Ekwateur `Électricité 100% verte
+  fixe/variable` / `Électricité verte Europe/France`, Octopus `Eco-conso Fixe` /
+  `Eco Fixe Base`, ALPIQ `Électricité Référence`.
+- **Lot 2 — non fermé volontairement** : TotalEnergies `Essentielle` / `Verte Fixe`
+  (fiches « n'est plus disponible » mais grilles PDF encore publiées, seules sources du
+  scraper → fermer serait défait la nuit suivante) et ALPIQ (grilles `gtr_elec_part.pdf`
+  / `PRIX_STABLE_18.pdf` à vérifier). Traitement en Phase 3 (repointer les sources).
+- **Encore vendues — jamais fermées** : EDF Vert électrique / Zen Fixe / Zen Online /
+  Zen Week-End Plus, Engie, Alterna, Enercoop nouveaux noms, TotalEnergies
+  Charge'Heures / Fixe 3 ans / Heures Eco / Spéciale Électricité et Gaz, ALPIQ Sérénité /
+  Stable, Ekwateur nouveaux noms, Octopus OctoEco Fixe / Intelligent / Drive Pack / Go,
+  Vattenfall, Mint, Priméo.
+- **Pourquoi une migration** : ces lignes n'ont jamais eu de sighting (absentes dès
+  l'arrivée de la règle automatique) — elles ne peuvent donc pas être fermées seules.
+- Vérifié sur copie de la base de production : upgrade → downgrade -2 → re-upgrade,
+  idempotent, `offer_sightings` créée, 18 grilles fermées (lot 1 + lot 3), lot 2 et
+  40 grilles Priméo intactes.
+
 ## Date: 2026-12-15
 
 ### Priméo Énergie : fin de l'offre fantôme « Fixe -20% »

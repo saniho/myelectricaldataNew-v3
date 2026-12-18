@@ -200,6 +200,7 @@ class EDFPriceScraper(BasePriceScraper):
         if errors:
             self.logger.warning(f"Scraping partiel EDF avec erreurs : {' | '.join(errors)}")
 
+        self.site_read = not errors
         return all_offers
 
     def _parse_pdf(self, pdf_content: bytes) -> List[OfferData]:

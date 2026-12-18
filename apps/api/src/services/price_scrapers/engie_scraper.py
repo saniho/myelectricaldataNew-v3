@@ -102,6 +102,7 @@ class EngieScraper(BasePriceScraper):
                         for offer in offers:
                             offer.offer_url = url
                         self.logger.info(f"Successfully scraped {len(offers)} Engie offers from HelloWatt")
+                        self.site_read = not errors
                         return offers
         except Exception as e:
             error_msg = f"Erreur lors du scraping HelloWatt Engie : {str(e)}"

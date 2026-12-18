@@ -103,6 +103,7 @@ class AlpiqScraper(BasePriceScraper):
 
         # Return offers if we got any
         if all_offers:
+            self.site_read = not errors
             return all_offers
 
         # Use fallback data if scraping failed

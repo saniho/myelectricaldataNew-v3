@@ -165,6 +165,12 @@ class BasePriceScraper(ABC):
         # Flag to indicate if fallback data was used (scraping failed)
         self.used_fallback = False
         self.fallback_reason: str | None = None
+        # True uniquement si TOUTES les sources du fournisseur ont été lues sans erreur.
+        # C'est alors seulement que l'absence d'une ligne prouve qu'elle n'est plus vendue
+        # sur le site (règle de retrait MED-165) — une lecture partielle ou un repli ne
+        # prouve rien. Les scrapers le posent sur leur chemin de retour « lecture live » ;
+        # la valeur par défaut reste False.
+        self.site_read = False
 
     @abstractmethod
     async def fetch_offers(self) -> List[OfferData]:

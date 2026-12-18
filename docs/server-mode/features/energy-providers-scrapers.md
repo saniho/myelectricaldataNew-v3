@@ -284,8 +284,36 @@ Grilles fermées en continu (MED-159) : `close_superseded_offers` tourne après 
 synchro d'offres puis une fois par jour (voir `docs/specs/pages/contributes/01-offers.md`,
 « Nettoyage automatique des grilles périmées »). Depuis MED-165, chaque clôture porte son
 motif dans `energy_offers.closure_reason` (`superseded` remplacée, `withdrawn` retirée du
-site — hors scraping, posée par migration, `period` période finie,
+site, `period` période finie,
 `auto` avant MED-165) : c'est ce compteur que le catalogue affiche.
+
+### Retrait automatique des offres plus vendues (MED-165)
+
+Règle appliquée : une offre est fermée si elle n'est plus disponible sur le site du
+fournisseur, ou si sa date de fin de souscription est dépassée. Le critère « plus
+vendue sur le site » est désormais détecté automatiquement à chaque passage en mode
+local, sans migration ponctuelle :
+
+- **Table `offer_sightings`** (migration `f7a8b9c0d1e2`) : une ligne de produit
+  `(offer_line, offer_type)` vue lors d'un scraping réussi y est enregistrée avec sa
+  dernière vue et un compteur d'absences (`miss_count`, `first_missed_at`,
+  `last_missed_at`).
+- **Drapeau `site_read`** sur chaque scraper : posé à `True` uniquement quand *toutes*
+  les sources du fournisseur ont été lues sans erreur. Le compteur d'absences ne
+  s'incrémente que si `site_read` est vrai — une lecture partielle ou un repli
+  (`used_fallback`) ne prouve rien sur l'absence d'une ligne (exception Priméo :
+  `site_read = offer_url is not None`, la grille est lue mais les prix viennent du
+  relevé manuel).
+- **Seuil** : 3 absences consécutives ferment toutes les grilles de la ligne avec
+  `closure_reason="withdrawn"` (motif « retirées du site »). **Granularité journalière**
+  : un rafraîchissement manuel répété le même jour ne cumule qu'une absence — il faut
+  3 jours consécutifs pour fermer.
+- **Réouverture** : si la ligne réapparaît sur le site, les grilles fermées pour
+  retrait redeviennent courantes (`valid_to` et `closure_reason` vidés) et le compteur
+  repart à zéro.
+- **Périmètre** : seules les lignes déjà vues au moins une fois par un scraping réussi
+  sont candidates. Les contributions utilisateur et les lignes jamais produites par un
+  scraper n'ont pas de sighting et ne peuvent donc jamais être fermées par cette règle.
 
 ### Gestion des URLs dynamiques
 
