@@ -1,5 +1,39 @@
 # Changelog - Energy Provider Scrapers Update
 
+## Date: 2026-12-18
+
+### Phase 3 : repointage des scrapers TotalEnergies, ALPIQ et Ekwateur
+
+**Migration**: `20261218_1000_c4d5e6f7a8b9_update_scraper_urls_phase3.py`
+
+Objectif de l'issue #1 : les scrapers pointent vers les offres **réellement vendues**,
+et les mises à jour d'offres restent **100 % automatiques** (aucune action manuelle).
+
+- **TotalEnergies** (`totalenergies_scraper.py`) : les 4 grilles PDF en vigueur
+  remplacent les anciennes — `Fixe 3 ans Electricité`, `Heures Eco Electricité`,
+  `Heures Eco+`, `Charge'Heures` (50 grilles au total, repli embarqué si le PDF est
+  injoignable). `valid_from` extrait du texte des PDF (« 23 nov. 2026 »,
+  « 1 déc. 2026 »). Clôt l'audit lot 2 : `Essentielle` / `Verte Fixe` / `Online`
+  ne sont plus produits, les sightings ferment donc les lignes automatiquement.
+- **ALPIQ** (`alpiq_scraper.py`) : uniquement `gtr_elec_part.pdf` →
+  `Électricité Sérénité` (17 grilles, paliers 3-6 et 7-36 kVA comblés, tableau retenu :
+  ≥ 8 lignes × 18 colonnes). `valid_from` du bloc « Valable à compter du 01/11/2026 ».
+  L'ancienne grille `PRIX_STABLE_18.pdf` (Référence/Stable) est abandonnée.
+- **Ekwateur** (`ekwateur_scraper.py`) : les prix ne sont **nulle part lisibles** sur
+  le site (page prix sans tableau, API quotations en 500, fiches descriptives sans
+  grille) → **grille documentée du 01/10/2026 en `TARIFF_GRID`** (source de vérité
+  datée, façon Priméo), 36 grilles `Offre 100% européenne` / `Offre 100% française`.
+  Les **noms** sont lus en direct sur `https://ekwateur.fr/electricite-verte/`
+  (`site_read=True` si trouvés, `used_fallback=True` pour les prix) ; page lue sans
+  noms → `return []` (pas de ressuscitation d'anciens noms) ; site inaccessible →
+  grille documentée avec `site_read=False`.
+- **Migration** : met à jour `scraper_urls` des 3 fournisseurs (conditions `LIKE` sur
+  les anciens motifs → idempotente, littéraux JSON inline). Les 40 grilles Priméo sont
+  intactes.
+- **Tests** : `test_totalenergies_scraper.py` (14), `test_alpiq_scraper.py` (12),
+  `test_ekwateur_scraper.py` (11) — parsing sur tableaux synthétiques + fake
+  `pdfplumber`/`httpx`, aucun PDF embarqué, aucun réseau.
+
 ## Date: 2026-12-16
 
 ### Détection automatique des offres retirées du site (MED-165)

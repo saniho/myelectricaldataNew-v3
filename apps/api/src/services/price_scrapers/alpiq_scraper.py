@@ -1,406 +1,352 @@
-"""AlpIQ price scraper - Fetches tariffs from official PDFs"""
-from typing import List
+"""Alpiq price scraper - Fetches tariffs from the current \"Électricité Sérénité\" PDF.
+
+Alpiq ne commercialise plus qu'une offre aux particuliers : **Électricité Sérénité**,
+indexée sur le TRV avec une remise de 0,5 % sur le prix du kWh HT. Les anciennes
+offres ``Électricité Stable -21,5%`` / ``-8%`` et ``Électricité Référence -4%``
+ne sont plus produites.
+"""
+from __future__ import annotations
+
+import io
 import re
+from datetime import UTC, datetime
+from typing import Any, List
+
 import httpx
 import pdfplumber
-import io
-from datetime import datetime, UTC
 
 from .base import BasePriceScraper, OfferData, run_sync_in_thread
 
+OFFER_NAME = "Électricité Sérénité"
+STANDARD_POWERS_BASE = [3, 6, 9, 12, 15, 18, 24, 30, 36]
+STANDARD_POWERS_HC_HP = [6, 9, 12, 15, 18, 24, 30, 36]
+
+
+def _parse_number(value: Any) -> float | None:
+    if value is None:
+        return None
+    text = str(value).strip().replace("\n", " ").replace("€", "").replace(" ", "")
+    if not re.fullmatch(r"\d+(?:,\d+)?", text):
+        return None
+    try:
+        return float(text.replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _parse_power(value: Any) -> int | None:
+    if not value:
+        return None
+    match = re.match(r"^\s*(\d+)\s*kVA\s*$", str(value).replace("\n", " "), re.IGNORECASE)
+    return int(match.group(1)) if match else None
+
 
 class AlpiqScraper(BasePriceScraper):
-    """Scraper for AlpIQ market offers via official PDFs
+    """Scraper de l'offre unique Alpiq « Électricité Sérénité »."""
 
-    Alpiq has 3 offers:
-    1. Électricité Stable -21,5% (PRIX_STABLE_18.pdf) - fixed price until 30/11/2027
-    2. Électricité Stable -8% (gtr_elec_part.pdf pages 1-2) - fixed price until 31/12/2026
-    3. Électricité Référence -4% (gtr_elec_part.pdf pages 3-4) - indexed on TRV
-    """
+    TARIFF_PDF_URL = (
+        "https://particuliers.alpiq.fr/grille-tarifaire/particuliers/gtr_elec_part.pdf"
+    )
 
-    # Official Alpiq PDF URLs
-    PRIX_STABLE_21_PDF_URL = "https://particuliers.alpiq.fr/grille-tarifaire/particuliers/PRIX_STABLE_18.pdf"
-    PRIX_GENERAL_PDF_URL = "https://particuliers.alpiq.fr/grille-tarifaire/particuliers/gtr_elec_part.pdf"
+    # Grille « Valable à compter du 01/11/2026 ».
+    VALID_FROM = datetime(2026, 11, 1, tzinfo=UTC)
 
-    # Standard subscription prices TTC (identical to TRV - regulated tariff)
-    SUBSCRIPTIONS_BASE = {
-        3: 11.73, 6: 15.47, 9: 19.39, 12: 23.32, 15: 27.06,
-        18: 30.76, 24: 38.79, 30: 46.44, 36: 54.29
+    # Abonnements TTC (€/mois), identiques au tarif réglementé.
+    SUBSCRIPTIONS = {
+        3: 12.13,
+        6: 15.86,
+        9: 19.88,
+        12: 23.76,
+        15: 27.40,
+        18: 31.14,
+        24: 39.14,
+        30: 46.47,
+        36: 53.88,
     }
 
-    SUBSCRIPTIONS_HCHP = {
-        6: 15.74, 9: 19.81, 12: 23.76, 15: 27.49,
-        18: 31.34, 24: 39.47, 30: 47.02, 36: 54.61
+    # Relevé TTC exact de la grille (repli si le PDF est inaccessible).
+    FALLBACK_BASE_PRICES = {
+        3: 0.199248,
+        6: 0.199248,
+        9: 0.197695,
+        12: 0.197695,
+        15: 0.197695,
+        18: 0.197695,
+        24: 0.197695,
+        30: 0.197695,
+        36: 0.197695,
     }
-
-    # Fallback prices TTC (updated 2025-12-11)
-    FALLBACK_PRICES = {
-        # Électricité Stable -21,5% (PRIX_STABLE_18.pdf, valid from 04/11/2025)
-        "STABLE_21_BASE": 0.160979,
-        "STABLE_21_HP": 0.171059,
-        "STABLE_21_HC": 0.136111,
-        # Électricité Stable -8% (gtr_elec_part.pdf, valid from 26/11/2025)
-        "STABLE_8_BASE": 0.182477,
-        "STABLE_8_HP": 0.194290,
-        "STABLE_8_HC": 0.153331,
-        # Électricité Référence -4% (gtr_elec_part.pdf, valid from 01/08/2025)
-        "REFERENCE_BASE": 0.188846,
-        "REFERENCE_HP": 0.201173,
-        "REFERENCE_HC": 0.158434,
-    }
+    FALLBACK_HP_PRICE = 0.213337
+    FALLBACK_HC_PRICE = 0.158293
 
     def __init__(self, scraper_urls: list[str] | None = None):
         super().__init__("AlpIQ")
-        # Use URLs from database if provided, otherwise use default PDFs
-        self.scraper_urls = scraper_urls or [self.PRIX_STABLE_21_PDF_URL, self.PRIX_GENERAL_PDF_URL]
+        self.scraper_urls = scraper_urls or [self.TARIFF_PDF_URL]
+
+    def _candidate_urls(self) -> list[str]:
+        urls: list[str] = []
+        for url in [*self.scraper_urls, self.TARIFF_PDF_URL]:
+            if url and url not in urls:
+                urls.append(url)
+        return urls
 
     async def fetch_offers(self) -> List[OfferData]:
-        """
-        Fetch AlpIQ tariffs from official PDFs
-
-        Returns:
-            List[OfferData]: List of all AlpIQ offers (3 types)
-        """
-        errors = []
-        all_offers = []
+        """Télécharge la grille en vigueur et extrait Électricité Sérénité."""
+        errors: list[str] = []
+        offers: List[OfferData] = []
+        used_url: str | None = None
 
         async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-            for url in self.scraper_urls:
+            for url in self._candidate_urls():
                 try:
-                    if not url.lower().endswith('.pdf'):
+                    if not url.lower().endswith(".pdf"):
                         continue
-
                     response = await client.get(url)
                     if response.status_code != 200:
-                        error_msg = f"Échec du téléchargement du PDF Alpiq (HTTP {response.status_code}): {url}"
+                        error_msg = (
+                            f"Échec du téléchargement du PDF Alpiq "
+                            f"(HTTP {response.status_code}) : {url}"
+                        )
                         self.logger.warning(error_msg)
                         errors.append(error_msg)
                         continue
 
-                    # Determine which parser to use based on URL
-                    if "PRIX_STABLE" in url.upper():
-                        # PDF with only Électricité Stable -21,5%
-                        offers = await run_sync_in_thread(self._parse_stable_21_pdf, response.content)
-                    else:
-                        # General PDF with Stable -8% and Référence -4%
-                        offers = await run_sync_in_thread(self._parse_general_pdf, response.content)
+                    parsed = await run_sync_in_thread(self._parse_pdf, response.content)
+                    if parsed:
+                        offers = parsed
+                        used_url = url
+                        break
 
-                    if offers:
-                        # Set offer_url for each offer
-                        for offer in offers:
-                            offer.offer_url = url
-                        self.logger.info(f"Successfully scraped {len(offers)} AlpIQ offers from PDF: {url}")
-                        all_offers.extend(offers)
-                    else:
-                        error_msg = f"Échec du parsing du PDF Alpiq - aucune offre extraite: {url}"
-                        self.logger.warning(error_msg)
-                        errors.append(error_msg)
-
-                except Exception as e:
-                    error_msg = f"Erreur lors du scraping {url}: {str(e)}"
+                    error_msg = f"PDF Alpiq sans offre Électricité Sérénité exploitable : {url}"
+                    self.logger.warning(error_msg)
+                    errors.append(error_msg)
+                except Exception as e:  # pragma: no cover - réseau
+                    error_msg = f"Erreur lors du scraping {url}: {e}"
                     self.logger.warning(error_msg)
                     errors.append(error_msg)
 
-        # Return offers if we got any
-        if all_offers:
+        if offers and used_url:
+            for offer in offers:
+                offer.offer_url = used_url
             self.site_read = not errors
-            return all_offers
+            self.logger.info(
+                f"Successfully scraped {len(offers)} Alpiq offers from PDF: {used_url}"
+            )
+            return offers
 
-        # Use fallback data if scraping failed
-        if errors:
-            self.logger.info(f"Using fallback data for AlpIQ due to errors: {' | '.join(errors)}")
-            fallback_offers = self._get_fallback_offers()
-            if fallback_offers:
-                self.used_fallback = True
-                self.fallback_reason = ' | '.join(errors)
-                self.logger.info(f"Successfully loaded {len(fallback_offers)} AlpIQ offers from fallback data")
-                return fallback_offers
-            else:
-                raise Exception(f"Échec complet du scraping AlpIQ (y compris fallback) : {' | '.join(errors)}")
+        self.logger.info(
+            f"Using fallback data for AlpIQ due to errors: {' | '.join(errors)}"
+        )
+        fallback_offers = self._get_fallback_offers()
+        if fallback_offers:
+            self.used_fallback = True
+            self.fallback_reason = " | ".join(errors) or "Relevé manuel de la grille"
+            return fallback_offers
+        raise Exception(
+            f"Échec complet du scraping AlpIQ (y compris fallback) : {' | '.join(errors)}"
+        )
 
-        raise Exception("Échec du scraping AlpIQ - raison inconnue")
-
-    def _parse_stable_21_pdf(self, pdf_content: bytes) -> List[OfferData]:
-        """
-        Parse Alpiq "Électricité Stable -21,5%" PDF (PRIX_STABLE_18.pdf)
-
-        Args:
-            pdf_content: PDF binary content
-
-        Returns:
-            List[OfferData]: Extracted offers for Stable -21,5%
-        """
+    def _parse_pdf(self, pdf_content: bytes) -> List[OfferData]:
         try:
-            offers = []
-
             with pdfplumber.open(io.BytesIO(pdf_content)) as pdf:
-                text = ""
+                texts: list[str] = []
+                tables: list[list[list[Any]]] = []
                 for page in pdf.pages:
-                    text += page.extract_text() or ""
+                    texts.append(page.extract_text() or "")
+                    tables.extend(page.extract_tables() or [])
 
-            # Extract validity date
-            valid_from = self._extract_validity_date(text) or datetime(2025, 11, 4, tzinfo=UTC)
+            text = "\n".join(texts)
+            compact = re.sub(r"\s+", "", text).lower()
+            if "serenite" not in compact and "sérénité" not in text.lower():
+                return []
 
-            # Extract prices
-            prices = self._extract_prices_from_text(text)
-
-            # Find the Stable -21,5% prices (lowest Alpiq prices)
-            base_price = prices.get("base_alpiq") or self.FALLBACK_PRICES["STABLE_21_BASE"]
-            hp_price = prices.get("hp_alpiq") or self.FALLBACK_PRICES["STABLE_21_HP"]
-            hc_price = prices.get("hc_alpiq") or self.FALLBACK_PRICES["STABLE_21_HC"]
-
-            self.logger.info(f"Stable -21,5% prices - Base: {base_price}, HP: {hp_price}, HC: {hc_price}")
-
-            # Generate offers
-            offers.extend(self._generate_offers(
-                offer_name="Électricité Stable -21,5%",
-                description_suffix="prix fixe jusqu'au 30/11/2027, -21,5% sur kWh HT vs TRV",
-                base_price=base_price,
-                hp_price=hp_price,
-                hc_price=hc_price,
-                valid_from=valid_from,
-            ))
-
-            return offers
-
+            valid_from = self._extract_validity_date(text) or self.VALID_FROM
+            return self._parse_tables(tables, valid_from)
         except Exception as e:
-            self.logger.error(f"Error parsing Stable -21,5% PDF: {e}", exc_info=True)
+            self.logger.error(f"Error parsing Alpiq PDF: {e}", exc_info=True)
             return []
 
-    def _parse_general_pdf(self, pdf_content: bytes) -> List[OfferData]:
-        """
-        Parse Alpiq general PDF (gtr_elec_part.pdf) containing:
-        - Pages 1-2: Électricité Stable -8%
-        - Pages 3-4: Électricité Référence -4%
-
-        Args:
-            pdf_content: PDF binary content
-
-        Returns:
-            List[OfferData]: Extracted offers for Stable -8% and Référence -4%
-        """
-        try:
-            offers = []
-
-            with pdfplumber.open(io.BytesIO(pdf_content)) as pdf:
-                # Parse pages 1-2 for Stable -8%
-                stable_text = ""
-                for page in pdf.pages[:2]:
-                    stable_text += page.extract_text() or ""
-
-                # Parse pages 3-4 for Référence -4%
-                reference_text = ""
-                for page in pdf.pages[2:4]:
-                    reference_text += page.extract_text() or ""
-
-            # === Électricité Stable -8% ===
-            stable_valid_from = self._extract_validity_date(stable_text) or datetime(2025, 11, 26, tzinfo=UTC)
-            stable_prices = self._extract_prices_from_text(stable_text)
-
-            stable_base = stable_prices.get("base_alpiq") or self.FALLBACK_PRICES["STABLE_8_BASE"]
-            stable_hp = stable_prices.get("hp_alpiq") or self.FALLBACK_PRICES["STABLE_8_HP"]
-            stable_hc = stable_prices.get("hc_alpiq") or self.FALLBACK_PRICES["STABLE_8_HC"]
-
-            self.logger.info(f"Stable -8% prices - Base: {stable_base}, HP: {stable_hp}, HC: {stable_hc}")
-
-            offers.extend(self._generate_offers(
-                offer_name="Électricité Stable -8%",
-                description_suffix="prix fixe jusqu'au 31/12/2026, -8% sur kWh HT vs TRV",
-                base_price=stable_base,
-                hp_price=stable_hp,
-                hc_price=stable_hc,
-                valid_from=stable_valid_from,
-            ))
-
-            # === Électricité Référence -4% ===
-            ref_valid_from = self._extract_validity_date(reference_text) or datetime(2025, 8, 1, tzinfo=UTC)
-            ref_prices = self._extract_prices_from_text(reference_text)
-
-            ref_base = ref_prices.get("base_alpiq") or self.FALLBACK_PRICES["REFERENCE_BASE"]
-            ref_hp = ref_prices.get("hp_alpiq") or self.FALLBACK_PRICES["REFERENCE_HP"]
-            ref_hc = ref_prices.get("hc_alpiq") or self.FALLBACK_PRICES["REFERENCE_HC"]
-
-            self.logger.info(f"Référence -4% prices - Base: {ref_base}, HP: {ref_hp}, HC: {ref_hc}")
-
-            offers.extend(self._generate_offers(
-                offer_name="Électricité Référence -4%",
-                description_suffix="prix indexé sur TRV, -4% sur kWh HT vs TRV",
-                base_price=ref_base,
-                hp_price=ref_hp,
-                hc_price=ref_hc,
-                valid_from=ref_valid_from,
-            ))
-
-            return offers
-
-        except Exception as e:
-            self.logger.error(f"Error parsing general PDF: {e}", exc_info=True)
+    def _parse_tables(
+        self, tables: list[list[list[Any]]], valid_from: datetime
+    ) -> List[OfferData]:
+        """Extrait abonnements et prix TTC Alpiq de la grille (tableaux pdfplumber)."""
+        tariff_table = None
+        for table in tables:
+            if not table or len(table) < 8 or len(table[0]) < 18:
+                continue
+            flat = " ".join(
+                str(cell or "") for row in table[:6] for cell in row
+            ).lower()
+            if "puissance" in flat and "kwh" in flat and "alpiq" in flat:
+                tariff_table = table
+                break
+        if not tariff_table:
             return []
+
+        base_sub: dict[int, float] = {}
+        hchp_sub: dict[int, float] = {}
+        base_price_by_power: dict[int, float] = {}
+        hp_by_power: dict[int, float] = {}
+        hc_by_power: dict[int, float] = {}
+
+        current_base: float | None = None
+        current_hp: float | None = None
+        current_hc: float | None = None
+
+        for row in tariff_table:
+            if len(row) < 18:
+                # Certaines lignes fusionnées n'ont pas 18 cellules : on les ignore.
+                continue
+            left_power = _parse_power(row[0])
+            right_power = _parse_power(row[7])
+            sub_left = _parse_number(row[2])
+            sub_right = _parse_number(row[9])
+
+            if left_power in STANDARD_POWERS_BASE and sub_left is not None:
+                base_sub[left_power] = sub_left
+            if right_power in STANDARD_POWERS_HC_HP:
+                if sub_right is not None:
+                    hchp_sub[right_power] = sub_right
+                elif sub_left is not None:
+                    hchp_sub[right_power] = sub_left
+            if left_power is None and right_power in STANDARD_POWERS_BASE and sub_left is not None:
+                base_sub[right_power] = sub_left
+
+            base_price = _parse_number(row[6])
+            if base_price is not None:
+                current_base = base_price
+            power_for_base = left_power or right_power
+            if (
+                power_for_base in STANDARD_POWERS_BASE
+                and current_base is not None
+            ):
+                base_price_by_power[power_for_base] = current_base
+
+            hp_price = _parse_number(row[13])
+            if hp_price is not None:
+                current_hp = hp_price
+            hc_price = _parse_number(row[17])
+            if hc_price is not None:
+                current_hc = hc_price
+            if right_power in STANDARD_POWERS_HC_HP:
+                if current_hp is not None:
+                    hp_by_power[right_power] = current_hp
+                if current_hc is not None:
+                    hc_by_power[right_power] = current_hc
+
+        offers: List[OfferData] = []
+        for power in STANDARD_POWERS_BASE:
+            if power not in base_price_by_power or power not in base_sub:
+                continue
+            offers.append(
+                OfferData(
+                    name=OFFER_NAME,
+                    offer_type="BASE",
+                    description=(
+                        f"{OFFER_NAME} - Option Base - {power} kVA - "
+                        "indexée sur le TRV, remise de 0,5 % sur le kWh HT - Prix TTC"
+                    ),
+                    subscription_price=base_sub[power],
+                    base_price=base_price_by_power[power],
+                    power_kva=power,
+                    valid_from=valid_from,
+                )
+            )
+        for power in STANDARD_POWERS_HC_HP:
+            if (
+                power not in hp_by_power
+                or power not in hc_by_power
+                or power not in hchp_sub
+            ):
+                continue
+            offers.append(
+                OfferData(
+                    name=OFFER_NAME,
+                    offer_type="HC_HP",
+                    description=(
+                        f"{OFFER_NAME} - Heures Pleines/Heures Creuses - {power} kVA - "
+                        "indexée sur le TRV, remise de 0,5 % sur le kWh HT - Prix TTC"
+                    ),
+                    subscription_price=hchp_sub[power],
+                    hp_price=hp_by_power[power],
+                    hc_price=hc_by_power[power],
+                    power_kva=power,
+                    valid_from=valid_from,
+                )
+            )
+        return offers
 
     def _extract_validity_date(self, text: str) -> datetime | None:
-        """Extract validity date from PDF text"""
+        """Extrait la date de validité (``Valable à compter du 01/11/2026`` ou en lettres)."""
+        numeric = re.search(
+            r"Valable\s+(?:à\s+)?compter\s+du\s+(\d{1,2})/(\d{1,2})/(\d{4})",
+            text,
+            re.IGNORECASE,
+        )
+        if numeric:
+            day, month, year = numeric.groups()
+            try:
+                return datetime(int(year), int(month), int(day), tzinfo=UTC)
+            except ValueError:
+                return None
+
         date_match = re.search(
-            r'Valable\s+(?:à\s+)?compter\s+du\s+(\d{1,2})(?:er)?\s+(\w+)\s+(\d{4})',
-            text, re.IGNORECASE
+            r"Valable\s+(?:à\s+)?compter\s+du\s+(\d{1,2})(?:er)?\s+(\w+)\s+(\d{4})",
+            text,
+            re.IGNORECASE,
         )
         months_fr = {
-            'janvier': 1, 'février': 2, 'fevrier': 2, 'mars': 3, 'avril': 4,
-            'mai': 5, 'juin': 6, 'juillet': 7, 'août': 8, 'aout': 8,
-            'septembre': 9, 'octobre': 10, 'novembre': 11, 'décembre': 12, 'decembre': 12
+            "janvier": 1, "février": 2, "fevrier": 2, "mars": 3, "avril": 4,
+            "mai": 5, "juin": 6, "juillet": 7, "août": 8, "aout": 8,
+            "septembre": 9, "octobre": 10, "novembre": 11,
+            "décembre": 12, "decembre": 12,
         }
-
         if date_match:
             day, month_str, year = date_match.groups()
             month = months_fr.get(month_str.lower(), 1)
-            return datetime(int(year), month, int(day), 0, 0, 0, tzinfo=UTC)
+            return datetime(int(year), month, int(day), tzinfo=UTC)
         return None
 
-    def _extract_prices_from_text(self, text: str) -> dict:
-        """
-        Extract kWh prices from PDF text
-
-        The PDF format shows prices in columns:
-        TRV_HT, TRV_TTC, Alpiq_HT, Alpiq_TTC
-
-        We want the Alpiq TTC prices (the 4th column of each group).
-
-        Returns dict with keys: base_alpiq, hp_alpiq, hc_alpiq
-        """
-        prices = {}
-
-        # Find all prices in format 0,XXXXXX (5-6 decimal places)
-        all_prices = re.findall(r'(\d+[,\.]\d{5,6})', text)
-        if all_prices:
-            kwh_prices = []
-            for p in all_prices:
-                price = float(p.replace(',', '.'))
-                if 0.08 <= price <= 0.25:  # Reasonable kWh price range
-                    kwh_prices.append(price)
-
-            self.logger.debug(f"All kWh prices found: {kwh_prices}")
-
-            # The PDF structure shows prices in groups of 4:
-            # [TRV_HT, TRV_TTC, Alpiq_HT, Alpiq_TTC]
-            # For Base: 4 prices
-            # For HP: 4 prices
-            # For HC: 4 prices
-            # Total: 12 prices in order
-
-            # Alpiq TTC prices are at indices 3, 7, 11 (0-indexed)
-            if len(kwh_prices) >= 12:
-                # Base is first group (index 3)
-                prices["base_alpiq"] = kwh_prices[3]
-                # HP is second group (index 7)
-                prices["hp_alpiq"] = kwh_prices[7]
-                # HC is third group (index 11)
-                prices["hc_alpiq"] = kwh_prices[11]
-
-                self.logger.debug(f"Extracted TTC prices - Base: {prices['base_alpiq']}, HP: {prices['hp_alpiq']}, HC: {prices['hc_alpiq']}")
-
-            elif len(kwh_prices) >= 4:
-                # Fallback: try to identify by value patterns
-                # TTC prices are higher than HT prices (add ~0.03-0.05 for taxes)
-                unique_prices = list(dict.fromkeys(kwh_prices))
-
-                # Find pairs of HT/TTC (TTC = HT * 1.2 + CSPE ~0.03)
-                ttc_prices = []
-                for p in unique_prices:
-                    if p > 0.13:  # TTC prices are typically > 0.13
-                        ttc_prices.append(p)
-
-                if len(ttc_prices) >= 3:
-                    sorted_ttc = sorted(ttc_prices)
-                    prices["hc_alpiq"] = sorted_ttc[0]  # Lowest TTC = HC
-                    prices["base_alpiq"] = sorted_ttc[1] if len(sorted_ttc) > 1 else sorted_ttc[0]
-                    prices["hp_alpiq"] = sorted_ttc[2] if len(sorted_ttc) > 2 else sorted_ttc[-1]
-
-        return prices
-
-    def _generate_offers(
-        self,
-        offer_name: str,
-        description_suffix: str,
-        base_price: float,
-        hp_price: float,
-        hc_price: float,
-        valid_from: datetime,
-    ) -> List[OfferData]:
-        """Generate BASE and HC/HP offers for a given offer type"""
-        offers = []
-        standard_powers_base = [3, 6, 9, 12, 15, 18, 24, 30, 36]
-        standard_powers_hchp = [6, 9, 12, 15, 18, 24, 30, 36]
-
-        # BASE offers
-        for power in standard_powers_base:
-            if power in self.SUBSCRIPTIONS_BASE:
-                offers.append(OfferData(
-                    name=offer_name,
-                    offer_type="BASE",
-                    description=f"{offer_name} - {description_suffix} - Option Base - {power} kVA - Prix TTC",
-                    subscription_price=self.SUBSCRIPTIONS_BASE[power],
-                    base_price=base_price,
-                    power_kva=power,
-                    valid_from=valid_from,
-                ))
-
-        # HC/HP offers
-        for power in standard_powers_hchp:
-            if power in self.SUBSCRIPTIONS_HCHP:
-                offers.append(OfferData(
-                    name=offer_name,
-                    offer_type="HC_HP",
-                    description=f"{offer_name} - {description_suffix} - Heures Creuses - {power} kVA - Prix TTC",
-                    subscription_price=self.SUBSCRIPTIONS_HCHP[power],
-                    hp_price=hp_price,
-                    hc_price=hc_price,
-                    power_kva=power,
-                    valid_from=valid_from,
-                ))
-
-        return offers
-
     def _get_fallback_offers(self) -> List[OfferData]:
-        """Generate offers from fallback pricing data for all 3 offer types"""
-        offers = []
-
-        # Électricité Stable -21,5%
-        offers.extend(self._generate_offers(
-            offer_name="Électricité Stable -21,5%",
-            description_suffix="prix fixe jusqu'au 30/11/2027, -21,5% sur kWh HT vs TRV",
-            base_price=self.FALLBACK_PRICES["STABLE_21_BASE"],
-            hp_price=self.FALLBACK_PRICES["STABLE_21_HP"],
-            hc_price=self.FALLBACK_PRICES["STABLE_21_HC"],
-            valid_from=datetime(2025, 11, 4, tzinfo=UTC),
-        ))
-
-        # Électricité Stable -8%
-        offers.extend(self._generate_offers(
-            offer_name="Électricité Stable -8%",
-            description_suffix="prix fixe jusqu'au 31/12/2026, -8% sur kWh HT vs TRV",
-            base_price=self.FALLBACK_PRICES["STABLE_8_BASE"],
-            hp_price=self.FALLBACK_PRICES["STABLE_8_HP"],
-            hc_price=self.FALLBACK_PRICES["STABLE_8_HC"],
-            valid_from=datetime(2025, 11, 26, tzinfo=UTC),
-        ))
-
-        # Électricité Référence -4%
-        offers.extend(self._generate_offers(
-            offer_name="Électricité Référence -4%",
-            description_suffix="prix indexé sur TRV, -4% sur kWh HT vs TRV",
-            base_price=self.FALLBACK_PRICES["REFERENCE_BASE"],
-            hp_price=self.FALLBACK_PRICES["REFERENCE_HP"],
-            hc_price=self.FALLBACK_PRICES["REFERENCE_HC"],
-            valid_from=datetime(2025, 8, 1, tzinfo=UTC),
-        ))
-
+        offers: List[OfferData] = []
+        for power in STANDARD_POWERS_BASE:
+            offers.append(
+                OfferData(
+                    name=OFFER_NAME,
+                    offer_type="BASE",
+                    description=(
+                        f"{OFFER_NAME} - Option Base - {power} kVA - "
+                        "indexée sur le TRV, remise de 0,5 % sur le kWh HT - Prix TTC"
+                    ),
+                    subscription_price=self.SUBSCRIPTIONS[power],
+                    base_price=self.FALLBACK_BASE_PRICES[power],
+                    power_kva=power,
+                    valid_from=self.VALID_FROM,
+                )
+            )
+        for power in STANDARD_POWERS_HC_HP:
+            offers.append(
+                OfferData(
+                    name=OFFER_NAME,
+                    offer_type="HC_HP",
+                    description=(
+                        f"{OFFER_NAME} - Heures Pleines/Heures Creuses - {power} kVA - "
+                        "indexée sur le TRV, remise de 0,5 % sur le kWh HT - Prix TTC"
+                    ),
+                    subscription_price=self.SUBSCRIPTIONS[power],
+                    hp_price=self.FALLBACK_HP_PRICE,
+                    hc_price=self.FALLBACK_HC_PRICE,
+                    power_kva=power,
+                    valid_from=self.VALID_FROM,
+                )
+            )
         return offers
 
     async def validate_data(self, offers: List[OfferData]) -> bool:
-        """Validate AlpIQ offer data"""
         if not offers:
             return False
 
-        valid_powers = [3, 6, 9, 12, 15, 18, 24, 30, 36]
+        valid_powers = STANDARD_POWERS_BASE
 
         for offer in offers:
             if not offer.name or not offer.offer_type or offer.subscription_price <= 0:

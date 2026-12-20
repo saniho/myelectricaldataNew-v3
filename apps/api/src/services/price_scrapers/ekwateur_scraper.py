@@ -1,316 +1,242 @@
-"""Ekwateur price scraper - Fetches tariffs from Ekwateur website"""
+"""Ekwateur price scraper - Fetches current offers and documented tariff grid.
+
+Ekwateur ne commercialise plus qu'une seule gamme d'électricité aux particuliers,
+déclinée en deux offres à prix fixe pendant 1 an, affichées sur
+``https://ekwateur.fr/electricite-verte/`` :
+
+- ``Offre 100% européenne`` (Garanties d'Origine européennes)
+- ``Offre 100% française`` (Garanties d'Origine françaises)
+
+Le site n'expose plus les prix dans le HTML ni dans un JSON public (la grille
+tarifaire est réservée à l'espace client / au parcours de souscription). Les noms
+commercialisés sont donc lus en direct sur la page des offres, tandis que les
+prix viennent de la grille TTC documentée du 01/10/2026 ci-dessous, identique aux
+lignes déjà publiées en base. Le relevé est daté et vérifié par les tests.
+
+Historique : l'ancien scraper lisait deux tableaux HTML de la page
+``/prix-kwh-electricite-abonnement-ekwateur/`` (offre « Électricité verte - Prix
+fixe »). Cette page n'affiche plus aucun prix et les anciennes offres
+(« Electricité 100% verte fixe/variable », « Voiture Électrique ») ne figurent
+plus sur la page des offres.
+"""
+from __future__ import annotations
+
 import re
+from datetime import UTC, datetime
 from typing import List
+
 import httpx
-from datetime import datetime, UTC
 from bs4 import BeautifulSoup
 
 from .base import BasePriceScraper, OfferData
 
 
 class EkwateurScraper(BasePriceScraper):
-    """Scraper for Ekwateur market offers"""
+    """Scraper des offres Ekwateur réellement commercialisées."""
 
-    # Ekwateur pricing page URL
-    PRICING_URL = "https://ekwateur.fr/prix-kwh-electricite-abonnement-ekwateur/"
+    # Page officielle des offres d'électricité (source des noms commercialisés).
+    OFFERS_PAGE_URL = "https://ekwateur.fr/electricite-verte/"
 
-    # Fallback: Manual pricing data (updated December 2025)
-    # Source: https://ekwateur.fr/prix-kwh-electricite-abonnement-ekwateur/
-    # Note: Ekwateur only provides pricing for 3, 6, 9 kVA on their website
-    FALLBACK_PRICES = {
-        "FIXE_BASE": {
-            # Électricité verte - Prix fixe - Option Base
-            # Prix TTC décembre 2025
-            3: {"subscription": 11.78, "kwh": 0.1606},
-            6: {"subscription": 15.57, "kwh": 0.1606},
-            9: {"subscription": 19.655, "kwh": 0.1606},
+    # Noms exacts affichés sur la page des offres.
+    OFFER_NAMES = ("Offre 100% européenne", "Offre 100% française")
+
+    # Grille TTC applicable au 01/10/2026 (00:00 Europe/Paris = 2026-09-30 22:00 UTC).
+    VALID_FROM = datetime(2026, 9, 30, 22, 0, tzinfo=UTC)
+
+    # Abonnement mensuel TTC (€/mois), identique au tarif réglementé pour les deux offres.
+    SUBSCRIPTIONS = {
+        3: 12.13,
+        6: 15.86,
+        9: 19.88,
+        12: 23.76,
+        15: 27.40,
+        18: 31.14,
+        24: 39.14,
+        30: 46.47,
+        36: 53.88,
+    }
+
+    # Grille TTC par offre (prix du kWh, hors abonnement).
+    # - BASE : un tarif par palier de puissance (3-6 kVA puis 9-36 kVA).
+    # - HC_HP : un tarif Heures Pleines et un tarif Heures Creuses par puissance.
+    TARIFF_GRID = {
+        "Offre 100% européenne": {
+            "BASE": {
+                3: 0.17534,
+                6: 0.17534,
+                9: 0.19082,
+                12: 0.19082,
+                15: 0.19082,
+                18: 0.19082,
+                24: 0.19082,
+                30: 0.19082,
+                36: 0.19082,
+            },
+            "HC_HP": {
+                3: (0.21878, 0.17174),
+                6: (0.21878, 0.17174),
+                9: (0.21878, 0.17174),
+                12: (0.21878, 0.17174),
+                15: (0.21878, 0.17174),
+                18: (0.21878, 0.17174),
+                24: (0.21878, 0.17174),
+                30: (0.21878, 0.17174),
+                36: (0.21878, 0.17174),
+            },
         },
-        "FIXE_HC_HP": {
-            # Électricité verte - Prix fixe - Heures Creuses
-            3: {"subscription": 15.13, "hp": 0.17914, "hc": 0.14026},
-            6: {"subscription": 15.84, "hp": 0.17914, "hc": 0.1426},
-            9: {"subscription": 20.48, "hp": 0.17914, "hc": 0.1426},
+        "Offre 100% française": {
+            "BASE": {
+                3: 0.1838,
+                6: 0.1838,
+                9: 0.1906,
+                12: 0.1906,
+                15: 0.1906,
+                18: 0.1906,
+                24: 0.1906,
+                30: 0.1906,
+                36: 0.1906,
+            },
+            "HC_HP": {
+                3: (0.2173, 0.1732),
+                6: (0.2173, 0.1732),
+                9: (0.2173, 0.1732),
+                12: (0.2173, 0.1732),
+                15: (0.2173, 0.1732),
+                18: (0.2173, 0.1732),
+                24: (0.2173, 0.1732),
+                30: (0.2173, 0.1732),
+                36: (0.2173, 0.1732),
+            },
         },
     }
 
     def __init__(self, scraper_urls: list[str] | None = None):
         super().__init__("Ekwateur")
         # Use URLs from database if provided, otherwise use default
-        self.scraper_urls = scraper_urls or [self.PRICING_URL]
+        self.scraper_urls = scraper_urls or [self.OFFERS_PAGE_URL]
+
+    def _candidate_urls(self) -> list[str]:
+        """URLs à essayer : celles de la base puis la page officielle du code."""
+        urls: list[str] = []
+        for url in [*self.scraper_urls, self.OFFERS_PAGE_URL]:
+            if url and url not in urls:
+                urls.append(url)
+        return urls
 
     async def fetch_offers(self) -> List[OfferData]:
-        """
-        Fetch Ekwateur tariffs - Scrape website, fallback to manual data if needed
+        """Lit la page des offres, vérifie les noms vendus et applique la grille datée."""
+        errors: list[str] = []
+        page_url: str | None = None
+        page_html: str | None = None
 
-        Returns:
-            List[OfferData]: List of Ekwateur offers
-        """
-        errors = []
-
-        # Try to scrape from website
-        try:
-            url = self.scraper_urls[0] if self.scraper_urls else self.PRICING_URL
-            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-                response = await client.get(url)
+        for url in self._candidate_urls():
+            try:
+                async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+                    response = await client.get(url)
                 if response.status_code != 200:
-                    error_msg = f"Échec du téléchargement de la page Ekwateur (HTTP {response.status_code})"
+                    error_msg = (
+                        f"Échec du téléchargement de la page Ekwateur "
+                        f"(HTTP {response.status_code}) : {url}"
+                    )
                     self.logger.warning(error_msg)
                     errors.append(error_msg)
-                else:
-                    # Parse HTML
-                    html = response.text
-                    offers = self._parse_html(html)
+                    continue
+                page_url = url
+                page_html = response.text
+                break
+            except Exception as e:  # pragma: no cover - réseau
+                error_msg = f"Erreur lors du scraping du site Ekwateur ({url}) : {e}"
+                self.logger.warning(error_msg)
+                errors.append(error_msg)
 
-                    if not offers:
-                        error_msg = "Échec du parsing de la page Ekwateur - aucune offre extraite"
-                        self.logger.warning(error_msg)
-                        errors.append(error_msg)
-                    else:
-                        # Set offer_url for each offer
-                        for offer in offers:
-                            offer.offer_url = url
-                        self.logger.info(f"Successfully scraped {len(offers)} Ekwateur offers from website")
-                        self.site_read = not errors
-                        return offers
-        except Exception as e:
-            error_msg = f"Erreur lors du scraping du site Ekwateur : {str(e)}"
+        if page_html is not None:
+            live_names = self._extract_live_offer_names(page_html)
+            if live_names:
+                offers = self._build_offers(live_names)
+                for offer in offers:
+                    offer.offer_url = page_url
+                # La page a bien été lue (les noms vendus sont constatés en direct) :
+                # les absences d'anciennes offres sont donc réelles (retrait MED-165).
+                self.site_read = True
+                # Les prix, eux, viennent de la grille documentée : le site n'affiche
+                # plus de prix (même mécanisme que Priméo pour une grille en image).
+                self.used_fallback = True
+                self.fallback_reason = (
+                    "Prix issus de la grille TTC documentée du 01/10/2026 "
+                    "(le site n'affiche pas les prix)"
+                )
+                self.logger.info(
+                    f"Successfully scraped {len(offers)} Ekwateur offers "
+                    f"({', '.join(live_names)}) from {page_url}"
+                )
+                return offers
+
+            # Page lue mais aucune offre attendue : on ne ressuscite pas d'anciens noms.
+            error_msg = (
+                "Page Ekwateur lue mais aucune offre attendue trouvée "
+                f"({', '.join(self.OFFER_NAMES)}) : {page_url}"
+            )
             self.logger.warning(error_msg)
             errors.append(error_msg)
-
-        # Use fallback data if scraping failed
-        self.logger.info(f"Using fallback data for Ekwateur due to errors: {' | '.join(errors)}")
-        fallback_offers = self._get_fallback_offers()
-        if fallback_offers:
-            self.used_fallback = True
-            self.fallback_reason = ' | '.join(errors)
-            self.logger.info(f"Successfully loaded {len(fallback_offers)} Ekwateur offers from fallback data")
-            return fallback_offers
-        else:
-            raise Exception(f"Échec complet du scraping Ekwateur (y compris fallback) : {' | '.join(errors)}")
-
-    def _parse_html(self, html: str) -> List[OfferData]:
-        """
-        Parse HTML from Ekwateur pricing page.
-
-        The page contains 2 tables:
-        - Table 1: kWh prices (Base, HP, HC) per power level (3, 6, 9 kVA)
-        - Table 2: Subscription prices per power level
-        """
-        offers = []
-        soup = BeautifulSoup(html, "html.parser")
-
-        # Find all pricing tables
-        tables = soup.find_all("table")
-        if len(tables) < 2:
-            self.logger.warning(f"Expected at least 2 tables, found {len(tables)}")
+            # Ne pas produire d'offres à partir d'une page qui ne les propose plus.
             return []
 
-        # Parse pricing data from tables
-        kwh_data = self._parse_kwh_table(tables)
-        subscription_data = self._parse_subscription_table(tables)
-
-        if not kwh_data or not subscription_data:
-            self.logger.warning("Failed to parse pricing tables")
-            return []
-
-        # Current date for valid_from
-        valid_from = datetime.now(UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-
-        # Generate offers: Prix fixe BASE
-        for power in [3, 6, 9]:
-            base_key = f"base_{power}"
-            if base_key in kwh_data and base_key in subscription_data:
-                offers.append(
-                    OfferData(
-                        name="Électricité verte - Prix fixe",
-                        offer_type="BASE",
-                        description=f"Offre d'électricité 100% verte à prix fixe - Option Base - {power} kVA",
-                        subscription_price=subscription_data[base_key],
-                        base_price=kwh_data[base_key],
-                        power_kva=power,
-                        valid_from=valid_from,
-                    )
-                )
-
-        # Generate offers: Prix fixe HC/HP
-        for power in [3, 6, 9]:
-            hp_key = f"hp_{power}"
-            hc_key = f"hc_{power}"
-            sub_key = f"hchp_{power}"
-            if hp_key in kwh_data and hc_key in kwh_data and sub_key in subscription_data:
-                offers.append(
-                    OfferData(
-                        name="Électricité verte - Prix fixe",
-                        offer_type="HC_HP",
-                        description=f"Offre d'électricité 100% verte à prix fixe - Heures Creuses - {power} kVA",
-                        subscription_price=subscription_data[sub_key],
-                        hp_price=kwh_data[hp_key],
-                        hc_price=kwh_data[hc_key],
-                        power_kva=power,
-                        valid_from=valid_from,
-                    )
-                )
-
-        self.logger.info(f"Parsed {len(offers)} offers from HTML")
+        # Site momentanément inaccessible : on conserve la grille documentée avec les
+        # noms connus, sans marquer le site comme lu (aucune détection de retrait).
+        self.logger.warning(
+            f"Using documented grid for Ekwateur due to errors: {' | '.join(errors)}"
+        )
+        offers = self._build_offers(self.OFFER_NAMES)
+        self.used_fallback = True
+        self.fallback_reason = " | ".join(errors) or "Relevé manuel de la grille"
         return offers
 
-    def _parse_kwh_table(self, tables: list) -> dict:
-        """
-        Parse kWh prices from the first table (kWh prices).
+    def _extract_live_offer_names(self, html: str) -> list[str]:
+        """Extrait les offres Ekwateur présentes sur la page des offres."""
+        soup = BeautifulSoup(html, "html.parser")
+        for tag in soup(["script", "style", "noscript"]):
+            tag.decompose()
+        text = re.sub(r"\s+", " ", soup.get_text(" "))
+        return [name for name in self.OFFER_NAMES if name in text]
 
-        Table structure:
-        - Headers: Offre | Base (3,6,9 kVA) | Heures pleines (3,6,9 kVA) | Heures creuses (3,6,9 kVA)
-        - Data row: "Électricité vertePrix fixe" | 9 prices
-
-        Returns dict with keys like 'base_3', 'hp_6', 'hc_9'
-        """
-        data = {}
-
-        # First table contains kWh prices (has "heures creuses" in header)
-        for table in tables:
-            text = table.get_text().lower()
-            if "heures creuses" not in text:
+    def _build_offers(self, names: list[str] | tuple[str, ...]) -> List[OfferData]:
+        """Construit les offres BASE et HC/HP pour les noms commercialisés donnés."""
+        offers: List[OfferData] = []
+        for name in names:
+            grid = self.TARIFF_GRID.get(name)
+            if not grid:
                 continue
-
-            rows = table.find_all("tr")
-            for row in rows:
-                cells = row.find_all(["td", "th"])
-                if len(cells) < 2:
-                    continue
-
-                row_text = row.get_text().lower()
-
-                # Look for the data row with prices (contains "prix fixe" or "électricité")
-                if "prix fixe" in row_text or "électricité" in row_text:
-                    # Extract all prices from cells
-                    prices = []
-                    for cell in cells:
-                        cell_text = cell.get_text().strip().replace(",", ".").replace("€", "")
-                        # Match price patterns like "0.1606"
-                        price_match = re.search(r"(\d+\.\d+)", cell_text)
-                        if price_match:
-                            try:
-                                price = float(price_match.group(1))
-                                # kWh prices are typically between 0.10 and 0.50
-                                if 0.05 < price < 0.60:
-                                    prices.append(price)
-                            except ValueError:
-                                pass
-
-                    # If we found 9 prices: Base(3,6,9), HP(3,6,9), HC(3,6,9)
-                    if len(prices) >= 9:
-                        data["base_3"] = prices[0]
-                        data["base_6"] = prices[1]
-                        data["base_9"] = prices[2]
-                        data["hp_3"] = prices[3]
-                        data["hp_6"] = prices[4]
-                        data["hp_9"] = prices[5]
-                        data["hc_3"] = prices[6]
-                        data["hc_6"] = prices[7]
-                        data["hc_9"] = prices[8]
-                        self.logger.info(f"Parsed kWh prices: {data}")
-                        return data
-
-        return data
-
-    def _parse_subscription_table(self, tables: list) -> dict:
-        """
-        Parse subscription prices from the second table.
-
-        Table structure:
-        - Headers: Offre | Base (3,6,9 kVA) | Heures pleines/Heures creuses (3,6,9 kVA)
-        - Data row: "Électricité vertePrix fixe" | 6 prices
-
-        Returns dict with keys like 'base_3', 'hchp_6'
-        """
-        data = {}
-
-        # Second table contains subscription prices (has "heures pleines / heures creuses" combined)
-        for table in tables:
-            text = table.get_text().lower()
-            # This table has combined "heures pleines / heures creuses" header, not separate
-            if "heures creuses" in text and "heures pleines" in text:
-                # Check if it's the subscription table (no 9-column kWh prices)
-                # by looking for the combined header pattern
-                header_text = table.find("thead").get_text().lower() if table.find("thead") else text
-                if "heures pleines / heures creuses" in header_text or text.count("kva") == 6:
-                    pass  # This is the subscription table
-                else:
-                    continue
-
-            rows = table.find_all("tr")
-            for row in rows:
-                cells = row.find_all(["td", "th"])
-                if len(cells) < 2:
-                    continue
-
-                row_text = row.get_text().lower()
-
-                # Look for the data row with prices
-                if "prix fixe" in row_text or "électricité" in row_text:
-                    prices = []
-                    for cell in cells:
-                        cell_text = cell.get_text().strip().replace(",", ".").replace("€", "")
-                        # Match price patterns like "15.57"
-                        price_match = re.search(r"(\d+\.\d+)", cell_text)
-                        if price_match:
-                            try:
-                                price = float(price_match.group(1))
-                                # Subscription prices are typically between 5 and 50 €/month
-                                if 5.0 < price < 60.0:
-                                    prices.append(price)
-                            except ValueError:
-                                pass
-
-                    # If we found 6 prices: Base(3,6,9), HC/HP(3,6,9)
-                    if len(prices) >= 6:
-                        data["base_3"] = prices[0]
-                        data["base_6"] = prices[1]
-                        data["base_9"] = prices[2]
-                        data["hchp_3"] = prices[3]
-                        data["hchp_6"] = prices[4]
-                        data["hchp_9"] = prices[5]
-                        self.logger.info(f"Parsed subscription prices: {data}")
-                        return data
-
-        return data
-
-    def _get_fallback_offers(self) -> List[OfferData]:
-        """Generate offers from fallback pricing data (December 2025)"""
-        offers = []
-
-        # Date: December 2025
-        valid_from = datetime(2025, 12, 1, 0, 0, 0, 0, tzinfo=UTC)
-
-        # Électricité verte - Prix fixe - BASE
-        for power, prices in self.FALLBACK_PRICES["FIXE_BASE"].items():
-            offers.append(
-                OfferData(
-                    name="Électricité verte - Prix fixe",
-                    offer_type="BASE",
-                    description=f"Offre d'électricité 100% verte à prix fixe - Option Base - {power} kVA",
-                    subscription_price=prices["subscription"],
-                    base_price=prices["kwh"],
-                    power_kva=power,
-                    valid_from=valid_from,
+            for power in sorted(self.SUBSCRIPTIONS):
+                offers.append(
+                    OfferData(
+                        name=name,
+                        offer_type="BASE",
+                        description=(
+                            f"{name} - Option Base - {power} kVA - Prix fixe 1 an - Prix TTC"
+                        ),
+                        subscription_price=self.SUBSCRIPTIONS[power],
+                        base_price=grid["BASE"][power],
+                        power_kva=power,
+                        valid_from=self.VALID_FROM,
+                    )
                 )
-            )
-
-        # Électricité verte - Prix fixe - HC/HP
-        for power, prices in self.FALLBACK_PRICES["FIXE_HC_HP"].items():
-            offers.append(
-                OfferData(
-                    name="Électricité verte - Prix fixe",
-                    offer_type="HC_HP",
-                    description=f"Offre d'électricité 100% verte à prix fixe - Heures Creuses - {power} kVA",
-                    subscription_price=prices["subscription"],
-                    hp_price=prices["hp"],
-                    hc_price=prices["hc"],
-                    power_kva=power,
-                    valid_from=valid_from,
+            for power in sorted(self.SUBSCRIPTIONS):
+                hp, hc = grid["HC_HP"][power]
+                offers.append(
+                    OfferData(
+                        name=name,
+                        offer_type="HC_HP",
+                        description=(
+                            f"{name} - Heures Pleines/Heures Creuses - {power} kVA - "
+                            "Prix fixe 1 an - Prix TTC"
+                        ),
+                        subscription_price=self.SUBSCRIPTIONS[power],
+                        hp_price=hp,
+                        hc_price=hc,
+                        power_kva=power,
+                        valid_from=self.VALID_FROM,
+                    )
                 )
-            )
-
         return offers
 
     async def validate_data(self, offers: List[OfferData]) -> bool:
@@ -331,8 +257,8 @@ class EkwateurScraper(BasePriceScraper):
                 self.logger.error(f"HC_HP offer missing prices: {offer.name}")
                 return False
 
-            if offer.power_kva not in [3, 6, 9]:
-                self.logger.error(f"Invalid power for Ekwateur (only 3/6/9 kVA supported): {offer.power_kva}")
+            if offer.power_kva not in self.SUBSCRIPTIONS:
+                self.logger.error(f"Invalid power for Ekwateur: {offer.power_kva}")
                 return False
 
         return True
