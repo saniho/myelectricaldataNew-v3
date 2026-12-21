@@ -1,5 +1,36 @@
 # Changelog - Energy Provider Scrapers Update
 
+## Date: 2026-12-21
+
+### Complément de l'audit MED-165 : fermeture des grilles oubliées (tous types)
+
+**Migration**: `20261221_1000_e7f8a9b0c1d2_close_audit_leftovers.py`
+
+La migration d'audit `b3c4d5e6f7a8` (16/12) ne ciblait que `offer_type='BASE'` :
+les grilles `HC_HP`, `SEASONAL` et `HC_NUIT_WEEKEND` des offres retirées étaient
+restées ouvertes (186 grilles TotalEnergies/ALPIQ lot 1, 292 grilles lot 3), et les
+noms d'Ekwateur de la migration ne matchaient pas la base (`Electricité 100% verte
+fixe/variable`, `Électricité verte Europe/France` — jamais fermées).
+
+- **Cible** : le **produit** (fournisseur + nom exact), tous types tarifaires et
+  variantes promotionnelles confondus, sans filtre `offer_type`.
+- **594 grilles fermées** : lot 1 en `withdrawn` (TotalEnergies `Access` /
+  `Fixe 2 ans` / `Standard Fixe` / `Online`, ALPIQ `Électricité Eco` / `Horizon`) +
+  famille **ALPIQ `Électricité Stable`** (verdict du 21/12 : la seule grille publiée
+  sur `particuliers.alpiq.fr` est `Électricité Sérénité`, valable du 01/11/2026) ;
+  lot 3 en `superseded` (Enercoop `BasicWatt`/`FlexiWatt*`, Ekwateur anciens noms,
+  Octopus `Eco-conso Fixe`/`Eco Fixe Base`, ALPIQ `Électricité Référence`).
+- **Idempotent** (`valid_to IS NULL`) ; `downgrade` horodaté à une valeur fixe → ne
+  rouvre que les lignes de CETTE migration (l'audit du 16/12 et MED-159 sont
+  conservés). `is_active` intact (règle MED-165).
+- **Hors périmètre** : Priméo (40 grilles), lot 2 `Essentielle`/`Verte Fixe`
+  (règle automatique, fermeture attendue le 22/12), Ekwateur `Voiture Électrique` /
+  `Électricité verte - Prix fixe`, TotalEnergies `Spéciale Electricité` /
+  `Verte Fixe Electricité`, Octopus `Eco Fixe HPHC` (non listé dans l'issue #1).
+- **Tests** : cycle upgrade → idempotence → downgrade → re-upgrade sur copie de la
+  base de production (594 lignes exactement = cibles, motifs conformes, 0 collatérale),
+  conformité ligne à ligne + `ruff check/format` verts.
+
 ## Date: 2026-12-18
 
 ### Phase 3 : repointage des scrapers TotalEnergies, ALPIQ et Ekwateur
