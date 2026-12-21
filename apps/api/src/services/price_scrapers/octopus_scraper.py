@@ -11,16 +11,20 @@ from .base import BasePriceScraper, OfferData
 class OctopusScraper(BasePriceScraper):
     """Scraper for Octopus Energy France market offers via HelloWatt"""
 
-    # HelloWatt comparison pages for Octopus offers
-    ECO_CONSO_URL = "https://www.hellowatt.fr/fournisseurs/octopus-energy/eco-conso"
+    # HelloWatt comparison pages for Octopus offers.
+    # ANCIENNE SOURCE : `/eco-conso` renvoie HTTP 404 (HelloWatt a retiré la page
+    # « Eco-conso ») → une erreur sur cette URL empêchait `site_read` et donc toute
+    # détection de retrait (MED-165) chez Octopus. L'offre s'appelle désormais
+    # « OctoEco Fixe » (issue #1) et sa page HelloWatt répond 200.
+    ECO_CONSO_URL = "https://www.hellowatt.fr/fournisseurs/octopus-energy/octo-eco-fixe"
     ECO_SAISON_URL = "https://www.hellowatt.fr/fournisseurs/octopus-energy/eco-saison"
 
     # Standard power levels in France (kVA)
     POWER_LEVELS = [3, 6, 9, 12, 15, 18, 24, 30, 36]
 
     # Fallback: Manual pricing data (updated December 2025)
-    # Source: https://www.hellowatt.fr/fournisseurs/octopus-energy/eco-conso
-    # Offre Octopus Eco-conso Fixe - Mise à jour 1er décembre 2025
+    # Source: https://www.hellowatt.fr/fournisseurs/octopus-energy/octo-eco-fixe
+    # Offre OctoEco Fixe (anciennement Eco-conso Fixe) - Mise à jour 1er décembre 2025
     FALLBACK_PRICES = {
         "ECO_CONSO_BASE": {
             # Offre Octopus Eco-conso - Option Base
@@ -83,7 +87,7 @@ class OctopusScraper(BasePriceScraper):
     async def fetch_offers(self) -> List[OfferData]:
         """
         Fetch Octopus Energy tariffs from HelloWatt comparison pages.
-        Scrapes both Eco-conso and Eco-saison offers.
+        Scrapes the OctoEco Fixe and Eco-saison offers.
 
         Returns:
             List[OfferData]: List of Octopus offers
@@ -108,17 +112,13 @@ class OctopusScraper(BasePriceScraper):
                         errors.append(error_msg)
                         continue
 
-                    # Determine offer type from URL
-                    if "eco-conso" in url:
-                        offer_prefix = "Eco-conso"
-                    elif "eco-saison" in url:
-                        offer_prefix = "Eco-saison"
-                    else:
-                        offer_prefix = "Octopus"
+                    # Nom commercial complet de l'offre couverte par la page (MED-22 :
+                    # nom commercial seul, la puissance étant portée par `power_kva`)
+                    offer_name = self._offer_name_for_url(url)
 
                     # Parse HTML
                     html = response.text
-                    offers = self._parse_hellowatt_html(html, offer_prefix)
+                    offers = self._parse_hellowatt_html(html, offer_name)
 
                     if offers:
                         # Set offer_url for each offer
@@ -153,7 +153,22 @@ class OctopusScraper(BasePriceScraper):
         else:
             raise Exception(f"Échec complet du scraping Octopus (y compris fallback) : {' | '.join(errors)}")
 
-    def _parse_hellowatt_html(self, html: str, offer_prefix: str) -> List[OfferData]:
+    @staticmethod
+    def _offer_name_for_url(url: str) -> str:
+        """Nom commercial de l'offre couverte par une page HelloWatt.
+
+        « OctoEco Fixe » porte le nom officiel de l'offre (anciennement « Eco-conso Fixe »,
+        issue #1) ; les autres pages gardent le préfixe « Octopus » historique, déjà présent
+        en base (« Octopus Eco-saison »).
+        """
+        if "octo-eco-fixe" in url or "eco-conso" in url:
+            return "OctoEco Fixe"
+        if "eco-saison" in url:
+            return "Octopus Eco-saison"
+        slug = url.rstrip("/").rsplit("/", 1)[-1]
+        return f"Octopus {slug.replace('-', ' ').title()}"
+
+    def _parse_hellowatt_html(self, html: str, offer_name: str) -> List[OfferData]:
         """
         Parse HTML from HelloWatt comparison pages.
 
@@ -163,7 +178,7 @@ class OctopusScraper(BasePriceScraper):
 
         Args:
             html: The HTML content to parse
-            offer_prefix: Prefix for offer names (e.g., "Eco-conso", "Eco-saison")
+            offer_name: Nom commercial complet de l'offre (ex. "OctoEco Fixe")
 
         Returns:
             List of OfferData objects
@@ -177,7 +192,7 @@ class OctopusScraper(BasePriceScraper):
         # Try to find pricing tables
         tables = soup.find_all("table")
         if not tables:
-            self.logger.warning(f"No tables found on HelloWatt page for {offer_prefix}")
+            self.logger.warning(f"No tables found on HelloWatt page for {offer_name}")
             return []
 
         # Data structures for extracted prices
@@ -253,9 +268,9 @@ class OctopusScraper(BasePriceScraper):
         for power, data in sorted(base_data.items()):
             offers.append(
                 OfferData(
-                    name=f"Octopus {offer_prefix}",
+                    name=offer_name,
                     offer_type="BASE",
-                    description=f"Offre Octopus {offer_prefix} - Option Base - {power} kVA",
+                    description=f"Offre {offer_name} - Option Base - {power} kVA",
                     subscription_price=data["subscription"],
                     base_price=data["kwh"],
                     power_kva=power,
@@ -267,9 +282,9 @@ class OctopusScraper(BasePriceScraper):
         for power, data in sorted(hchp_data.items()):
             offers.append(
                 OfferData(
-                    name=f"Octopus {offer_prefix}",
+                    name=offer_name,
                     offer_type="HC_HP",
-                    description=f"Offre Octopus {offer_prefix} - Option Heures Creuses - {power} kVA",
+                    description=f"Offre {offer_name} - Option Heures Creuses - {power} kVA",
                     subscription_price=data["subscription"],
                     hp_price=data["hp"],
                     hc_price=data["hc"],
@@ -278,7 +293,7 @@ class OctopusScraper(BasePriceScraper):
                 )
             )
 
-        self.logger.info(f"Parsed {len(offers)} offers from HelloWatt for {offer_prefix}")
+        self.logger.info(f"Parsed {len(offers)} offers from HelloWatt for {offer_name}")
         return offers
 
     def _get_fallback_offers(self) -> List[OfferData]:
@@ -292,9 +307,9 @@ class OctopusScraper(BasePriceScraper):
         for power, prices in self.FALLBACK_PRICES["ECO_CONSO_BASE"].items():
             offers.append(
                 OfferData(
-                    name="Octopus Eco-conso",
+                    name="OctoEco Fixe",
                     offer_type="BASE",
-                    description=f"Offre Octopus Eco-conso Fixe - Option Base - {power} kVA",
+                    description=f"Offre OctoEco Fixe - Option Base - {power} kVA",
                     subscription_price=prices["subscription"],
                     base_price=prices["kwh"],
                     power_kva=power,
@@ -306,9 +321,9 @@ class OctopusScraper(BasePriceScraper):
         for power, prices in self.FALLBACK_PRICES["ECO_CONSO_HC_HP"].items():
             offers.append(
                 OfferData(
-                    name="Octopus Eco-conso",
+                    name="OctoEco Fixe",
                     offer_type="HC_HP",
-                    description=f"Offre Octopus Eco-conso Fixe - Option Heures Creuses - {power} kVA",
+                    description=f"Offre OctoEco Fixe - Option Heures Creuses - {power} kVA",
                     subscription_price=prices["subscription"],
                     hp_price=prices["hp"],
                     hc_price=prices["hc"],

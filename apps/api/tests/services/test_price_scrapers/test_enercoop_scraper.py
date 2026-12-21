@@ -23,7 +23,9 @@ async def test_enercoop_scraper_fallback_offers():
     # Validate a BASE offer
     base_6kva = next((o for o in base_offers if o.power_kva == 6), None)
     assert base_6kva is not None
-    assert "Enercoop" in base_6kva.name or "Particuliers" in base_6kva.name
+    # Les offres Enercoop portent leur nom commercial (« Basic Watt », anciennement
+    # « Enercoop Particuliers - base ») : on accepte les deux générations d'intitulés.
+    assert "Enercoop" in base_6kva.name or "Particuliers" in base_6kva.name or "Basic Watt" in base_6kva.name
     assert base_6kva.subscription_price > 0
     assert base_6kva.base_price is not None
     assert base_6kva.base_price > 0

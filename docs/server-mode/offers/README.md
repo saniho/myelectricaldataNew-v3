@@ -57,7 +57,7 @@ Structure de donnees pour une offre:
 | [Alpiq](./alpiq.md) | `alpiq_scraper.py` | PDF officiel | Marche |
 | [Alterna](./alterna.md) | `alterna_scraper.py` | PDF officiel | 100% vert |
 | [Ekwateur](./ekwateur.md) | `ekwateur_scraper.py` | Site web | 100% vert |
-| [Vattenfall](./vattenfall.md) | `vattenfall_scraper.py` | PDF officiel | 100% vert |
+| [Vattenfall](./vattenfall.md) | — (supprimé) | Marque retirée le 01/07/2026 | Rien à rafraîchir |
 | [Octopus Energy](./octopus.md) | `octopus_scraper.py` | HelloWatt | Marche |
 
 | [Mint Energie](./mint.md) | `mint_scraper.py` | PDF officiel | 100% vert |

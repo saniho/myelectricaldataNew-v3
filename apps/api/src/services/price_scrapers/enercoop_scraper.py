@@ -18,13 +18,18 @@ class EnercoopPriceScraper(BasePriceScraper):
     """Scraper for Enercoop market offers"""
 
     # Enercoop pricing PDF URL
-    TARIFF_PDF_URL = "https://www.faq.enercoop.fr/hc/fr/article_attachments/29227207696786"
+    # ANCIENNE URL (29227207696786) : HTTP 404 → le scraper basculait en repli
+    # embarqué à chaque passage, donc aucun sighting (MED-165 inactif pour Enercoop).
+    # Le host nu `faq.enercoop.fr` n'a plus d'enregistrement DNS : seul
+    # `www.faq.enercoop.fr` (CNAME enercoop.zendesk.com) résout.
+    TARIFF_PDF_URL = "https://www.faq.enercoop.fr/hc/fr/article_attachments/37607556170770"
 
     # Standard power levels offered by Enercoop (subset of 1-36 kVA)
     STANDARD_POWERS = [3, 6, 9, 12, 15, 18, 24, 30, 36]
 
-    # Fallback: Manual pricing data TTC (updated 2025-08-01)
-    # Source: https://www.faq.enercoop.fr/hc/fr/article_attachments/29227207696786
+    # Fallback: Manual pricing data TTC (updated 2026-08-01)
+    # Source: https://www.faq.enercoop.fr/hc/fr/article_attachments/37607556170770
+    # ("Annexes tarifaires clients particuliers", tarifs applicables au 01/08/2026)
     # Note: Tous les prix sont TTC (incluant TVA 20%, CTA, CSPE)
     FALLBACK_PRICES = {
         "BASE": {  # Basic Watt - Base - TTC
@@ -415,12 +420,21 @@ class EnercoopPriceScraper(BasePriceScraper):
         """
         offers: List[OfferData] = []
 
-        # Find section - stop before "Option" or "Jours de pointe" to exclude the option variant
-        section = self._extract_section_between(
-            text,
+        # Find section - stop before "Option" or "Jours de pointe" to exclude the option variant.
+        # L'annexe du 01/08/2026 renomme l'offre « Flexibilité » (l'ancienne s'appelait
+        # « Flexi Watt ») : on accepte les deux intitulés pour encaisser le prochain renommage.
+        section = ""
+        for start_marker in (
+            "Offre Flexibilité - 2 saisons",
             "Offre Flexi Watt - 2 saisons",
-            ["Option", "Jours de pointe", "2 saisons HP/HC", "L'énergie est notre avenir"]
-        )
+        ):
+            section = self._extract_section_between(
+                text,
+                start_marker,
+                ["Option", "Jours de pointe", "2 saisons HP/HC", "L'énergie est notre avenir"]
+            )
+            if section:
+                break
 
         if not section:
             self.logger.warning("Flexi Watt - 2 saisons section not found in PDF")

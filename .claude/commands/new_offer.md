@@ -51,7 +51,7 @@ Cette analyse permet de :
 Après analyse du PDF, extraire :
 
 ### Informations du fournisseur
-- **Nom du fournisseur** : Ex: "Mint Énergie", "Vattenfall"
+- **Nom du fournisseur** : Ex: "Mint Énergie", "Alterna"
 - **Site web** : URL du site officiel
 - **URL(s) source des tarifs** : URLs des PDFs
 

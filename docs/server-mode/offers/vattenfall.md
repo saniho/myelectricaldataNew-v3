@@ -1,103 +1,55 @@
-# Vattenfall - Fournisseur d'Electricite Verte
+# Vattenfall - Marque retirée (plus de scraper)
 
-**Fichier scraper**: `apps/api/src/services/price_scrapers/vattenfall_scraper.py`
+**Fichier scraper** : supprimé (`apps/api/src/services/price_scrapers/vattenfall_scraper.py`)
 
-## Description
+## Pourquoi ce fournisseur n'est plus rafraîchi
 
-Vattenfall est un fournisseur europeen d'electricite verte. Le scraper recupere les tarifs de l'offre "Electricite Verte Equilibre" depuis un PDF officiel.
+Vattenfall a **cessé de vendre de l'électricité et du gaz aux particuliers en France
+depuis le 1er juillet 2026** :
 
-## URL Source
+- accord de cession signé le **13/02/2026** avec Alterna énergie (groupe Sorégies) ;
+- autorisé par l'Autorité de la concurrence le **09/03/2026** (décision n° 26-DCC-66) ;
+- Vattenfall Energies SA est devenue **Alterna Energie France** : les clients sont
+  transférés à Alterna, sans changement de contrat ;
+- `https://www.vattenfall.fr/` (et toutes ses grilles PDF) **redirige intégralement
+  (301) vers `https://www.alterna-energie.fr/`** ; aucune grille tarifaire Vattenfall
+  n'est plus publiée.
 
-| Offre | URL | Type |
-|-------|-----|------|
-| Electricite Verte Equilibre | `https://www.vattenfall.fr/sites/default/files/documents/2025-11/25_08-B2C-GT-Elec_Verte_Equilibre_1.pdf` | PDF |
+Constat vérifié le 2026-12-21 : l'ancienne grille
+`25_08-B2C-GT-Elec_Verte_Equilibre_1.pdf` renvoie la page d'accueil Alterna (HTML),
+donc le scraper basculait sur son repli embarqué à chaque passage — `site_read` restait
+faux et **la règle automatique de retrait (MED-165) ne pouvait jamais fermer ses
+grilles** (zéro `offer_sightings` en base).
 
-## Types d'offres
+## Ce qui a été fait (migration `f8a9b0c1d2e3`)
+
+- **18 grilles fermées** (« Électricité Verte Équilibre », 9 BASE + 9 HC_HP) avec
+  `closure_reason = 'withdrawn'` et `is_active` intact (règle MED-165) ;
+- `energy_providers.scraper_urls` vidé (plus rien à rafraîchir) ;
+- le fournisseur est retiré de `PriceUpdateService.SCRAPERS` : `has_scraper` est donc
+  `false` côté admin et aucun passage quotidien ne le concerne.
+
+Le `downgrade` de la migration ne rouvre que ces 18 grilles (horodatage fixe
+`2026-12-21 11:00:00`).
+
+## Historique technique (avant retrait)
+
+Le scraper lisait le PDF officiel de l'offre « Électricité Verte Équilibre » :
+
+| Offre | URL (plus en service) | Type |
+|-------|----------------------|------|
+| Électricité Verte Équilibre | `https://www.vattenfall.fr/sites/default/files/documents/2025-11/25_08-B2C-GT-Elec_Verte_Equilibre_1.pdf` | PDF |
 
 | Offre | Type | Description |
 |-------|------|-------------|
-| Electricite Verte Equilibre - Base | `BASE` | Tarif indexe sur TRV |
-| Electricite Verte Equilibre - HC | `HC_HP` | Tarif indexe sur TRV, heures creuses |
+| Électricité Verte Équilibre - Base | `BASE` | Tarif indexé sur TRV |
+| Électricité Verte Équilibre - HC | `HC_HP` | Tarif indexé sur TRV, heures creuses |
 
-## Methode de scraping
+Puissances : 3, 6, 9, 12, 15, 18, 24, 30, 36 kVA. Source : `pdfminer`, colonne
+« Offre Vattenfall TTC ».
 
-### Extraction PDF avec pdfminer
+## À voir aussi
 
-```python
-from pdfminer.high_level import extract_text
-text = await run_sync_in_thread(_extract_pdf_text, response.content)
-```
-
-### Structure du PDF
-
-Le PDF affiche:
-- Abonnement mensuel (EUR) - colonne "Offre Vattenfall TTC"
-- Prix du kWh (cts EUR/kWh) - colonne "Offre Vattenfall TTC"
-
-### Extraction des prix
-
-Les prix sont extraits par pattern matching:
-
-```python
-# Prix BASE TTC: 18.72 cts/kWh = 0.1872 EUR/kWh
-kwh_match = re.search(r"18[,\.]72", text)
-
-# Prix HP TTC: 19.94 cts/kWh = 0.1994 EUR/kWh
-hp_match = re.search(r"19[,\.]94", text)
-
-# Prix HC TTC: 15.71 cts/kWh = 0.1571 EUR/kWh
-hc_match = re.search(r"15[,\.]71", text)
-```
-
-### Abonnements TTC
-
-Les abonnements sont codes en dur (extraits du PDF):
-
-```python
-base_subscriptions = {
-    3: 12.86, 6: 16.60, 9: 21.66, 12: 25.59, 15: 29.33,
-    18: 33.03, 24: 41.06, 30: 48.71, 36: 56.56
-}
-
-hchp_subscriptions = {
-    3: 13.31, 6: 17.14, 9: 22.48, 12: 26.55, 15: 30.42,
-    18: 34.40, 24: 42.80, 30: 50.61, 36: 58.47
-}
-```
-
-## Puissances supportees
-
-3, 6, 9, 12, 15, 18, 24, 30, 36 kVA
-
-## Donnees de fallback
-
-Prix TTC en vigueur a compter du 1er aout 2025.
-
-### Electricite Verte Equilibre - Base (exemple 6 kVA)
-
-| Champ | Valeur |
-|-------|--------|
-| Abonnement | 16.60 EUR/mois |
-| Prix kWh | 0.1872 EUR |
-
-### Electricite Verte Equilibre - HC (exemple 6 kVA)
-
-| Champ | Valeur |
-|-------|--------|
-| Abonnement | 17.14 EUR/mois |
-| Prix HP | 0.1994 EUR |
-| Prix HC | 0.1571 EUR |
-
-## Validation
-
-- Champs requis presents
-- Prix de souscription > 0
-- Prix kWh valides selon le type d'offre
-- Puissance dans [3, 6, 9, 12, 15, 18, 24, 30, 36]
-
-## Notes
-
-- Tarif indexe sur le TRV (Tarif Reglemente de Vente)
-- 100% electricite verte
-- Prix kWh identiques pour toutes les puissances
-- Abonnements differents selon la puissance
+- Les offres vertes historiques de Vattenfall vivent désormais chez **Alterna**
+  (scraper `alterna_scraper.py`, voir [Alterna](./alterna.md)).
+- [Retour à l'index des scrapers](./README.md)

@@ -7,7 +7,7 @@ import uuid
 import logging
 
 from ..models import EnergyProvider, EnergyOffer
-from .price_scrapers import EDFPriceScraper, EnercoopPriceScraper, TotalEnergiesPriceScraper, PrimeoEnergiePriceScraper, EngieScraper, AlpiqScraper, AlternaScraper, EkwateurScraper, OctopusScraper, VattenfallScraper, MintEnergieScraper
+from .price_scrapers import EDFPriceScraper, EnercoopPriceScraper, TotalEnergiesPriceScraper, PrimeoEnergiePriceScraper, EngieScraper, AlpiqScraper, AlternaScraper, EkwateurScraper, OctopusScraper, MintEnergieScraper
 from .price_scrapers.base import OfferData
 from .offer_names import offer_line
 
@@ -40,7 +40,11 @@ class PriceUpdateService:
         "Alterna": AlternaScraper,
         "Ekwateur": EkwateurScraper,
         "Octopus": OctopusScraper,
-        "Vattenfall": VattenfallScraper,
+        # Vattenfall absent volontairement (MED-166) : la marque a cessé de vendre en
+        # France le 01/07/2026 (cession à Alterna énergie, `vattenfall.fr` redirige
+        # intégralement vers `alterna-energie.fr`, plus aucune grille publiée). Son
+        # scraper a été supprimé et ses 18 grilles fermées en `withdrawn` par la
+        # migration `20261221_1100_...` : le rafraîchissement ne doit pas les rouvrir.
         "Mint Énergie": MintEnergieScraper,
     }
 

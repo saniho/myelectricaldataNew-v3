@@ -265,7 +265,7 @@ Le simulateur traite ces deux types de manière identique pour le calcul des co�
 
 Côté **serveur** (gateway), `refresh_prices_task` (`services/scheduler.py`) appelle
 `update_all_providers()` **une fois par semaine** (vérification toutes les heures,
-cadence portée par le tracker `price_scrape`) : les 11 scrapers tournent sans
+cadence portée par le tracker `price_scrape`) : les 10 scrapers tournent sans
 intervention manuelle. Chaque fournisseur échoue indépendamment — un site en panne ne
 bloque ni les autres ni la semaine suivante.
 

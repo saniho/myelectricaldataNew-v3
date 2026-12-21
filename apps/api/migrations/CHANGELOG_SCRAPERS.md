@@ -2,6 +2,47 @@
 
 ## Date: 2026-12-21
 
+### Phase 4, étape A : trois sources cassées réparées + marque Vattenfall retirée
+
+**Migration**: `20261221_1100_f8a9b0c1d2e3_phase4_sources.py`
+
+Constat du 21/12 : trois fournisseurs rafraîchis quotidiennement ne prouvaient plus
+rien de leur site, donc la règle automatique de retrait (MED-165) ne pouvait **jamais**
+les toucher (`site_read` toujours faux, 0 `offer_sightings`).
+
+- **Enercoop** : l'annexe `29227207696786` renvoie HTTP 404 et le host nu
+  `faq.enercoop.fr` n'a plus d'enregistrement DNS (seul `www.faq.enercoop.fr`, CNAME
+  `enercoop.zendesk.com`, résout). Repointé vers la nouvelle annexe
+  `37607556170770` (« Annexes tarifaires clients particuliers », tarifs du
+  01/08/2026). Correctif de lecture : le nouveau PDF renomme l'offre saisonnière
+  « Flexibilité - 2 saisons » (au lieu de « Flexi Watt - 2 saisons ») → les **4
+  sections** se lisent (33 grilles : BASE 9, HC_HP 8, Nuit & Week-end 8, SEASONAL 8).
+- **Octopus** : la page HelloWatt `/fournisseurs/octopus-energy/eco-conso` renvoie
+  HTTP 404 (lecture partielle → aucun retrait possible). Repointée vers
+  `/octo-eco-fixe`, et le scraper produit désormais le nom officiel **« OctoEco
+  Fixe »** (issue #1 : `Eco-conso Fixe` → OctoEco) ; « Octopus Eco-saison » est
+  conservé tel quel. 18 grilles OctoEco + 17 Eco-saison relues en direct.
+- **Vattenfall — marque retirée** : la cession à Alterna énergie (signée le
+  13/02/2026, autorisée le 09/03/2026 — décision 26-DCC-66) est effective depuis le
+  **01/07/2026** ; `vattenfall.fr` redirige intégralement (301) vers
+  `alterna-energie.fr` et plus aucune grille n'est publiée. La migration ferme ses
+  **18 grilles** (« Électricité Verte Équilibre », `withdrawn`, horodatage fixe
+  `2026-12-21 11:00:00`, `is_active` intact) et vide `scraper_urls` ; le fichier
+  `vattenfall_scraper.py` est supprimé et le fournisseur retiré de
+  `PriceUpdateService.SCRAPERS` (10 scrapers au lieu de 11).
+
+Chaque réécriture d'URL n'a lieu que si l'ancienne valeur est encore en base (une
+personnalisation administrateur n'est pas écrasée) ; `downgrade` = URLs d'origine +
+rouverture des seules grilles de cette migration.
+
+- **Tests** : cycle upgrade → idempotence → downgrade → re-upgrade sur copie de la
+  base de production, parsing des 4 sections Enercoop et des 2 pages HelloWatt
+  Octopus vérifiés sur les sources réelles, `ruff check`/`ruff format` verts sur la
+  migration, suite `tests/services/test_price_scrapers/` : 45 OK, 1 échec pré-existant
+  (EDF, hors périmètre).
+
+## Date: 2026-12-21
+
 ### Complément de l'audit MED-165 : fermeture des grilles oubliées (tous types)
 
 **Migration**: `20261221_1000_e7f8a9b0c1d2_close_audit_leftovers.py`
