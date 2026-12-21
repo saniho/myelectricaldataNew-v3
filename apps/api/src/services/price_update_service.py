@@ -46,6 +46,13 @@ class PriceUpdateService:
         # scraper a été supprimé et ses 18 grilles fermées en `withdrawn` par la
         # migration `20261221_1100_...` : le rafraîchissement ne doit pas les rouvrir.
         "Mint Énergie": MintEnergieScraper,
+        # New providers added in Phase 4 Étape B
+        "OHM": OHMPriceScraper,
+        "LLUM energie": LLUMPriceScraper,
+        "Happ-e": HappEPriceScraper,
+        "Gaz de Bordeaux": GazDeBordeauxPriceScraper,
+        "Plenitude": PlenitudePriceScraper,
+        "Urban Solar": UrbanSolarPriceScraper,
     }
 
     # Default provider info (website URLs)
@@ -60,6 +67,13 @@ class PriceUpdateService:
         "Ekwateur": {"website": "https://ekwateur.fr"},
         "Octopus": {"website": "https://octopusenergy.fr"},
         "Vattenfall": {"website": "https://www.vattenfall.fr"},
+        # New providers defaults
+        "OHM": {"website": "https://ohm-energie.com"},
+        "LLUM energie": {"website": "https://www.llum.fr"},
+        "Happ-e": {"website": "https://happ-e.fr"},
+        "Gaz de Bordeaux": {"website": "https://gazdebordeaux.fr"},
+        "Plenitude": {"website": "https://www.eniplenitude.fr"},
+        "Urban Solar": {"website": "https://urbansolarenergy.fr"},
         "Mint Énergie": {"website": "https://www.mint-energie.com"},
     }
 
