@@ -7,7 +7,24 @@ import uuid
 import logging
 
 from ..models import EnergyProvider, EnergyOffer
-from .price_scrapers import EDFPriceScraper, EnercoopPriceScraper, TotalEnergiesPriceScraper, PrimeoEnergiePriceScraper, EngieScraper, AlpiqScraper, AlternaScraper, EkwateurScraper, OctopusScraper, MintEnergieScraper
+from .price_scrapers import (
+    EDFPriceScraper,
+    EnercoopPriceScraper,
+    TotalEnergiesPriceScraper,
+    PrimeoEnergiePriceScraper,
+    EngieScraper,
+    AlpiqScraper,
+    AlternaScraper,
+    EkwateurScraper,
+    OctopusScraper,
+    MintEnergieScraper,
+    OHMPriceScraper,
+    LLUMPriceScraper,
+    HappEPriceScraper,
+    GazDeBordeauxPriceScraper,
+    PlenitudePriceScraper,
+    UrbanSolarPriceScraper,
+)
 from .price_scrapers.base import OfferData
 from .offer_names import offer_line
 
