@@ -445,6 +445,39 @@ EOF
 - Enercoop: 33 offers (all types)
 - Improved error handling and fallbacks
 
+## Date: 2026-12-22
+
+### Phase 4, étape B : OHM réécrit + détection de retrait robuste (issue #1)
+
+**Scrapers concernés** : OHM (réécriture complète), LLUM energie, Happ-e, Gaz de Bordeaux,
+Plenitude, Urban Solar — 6 fournisseurs ajoutés au registre `PriceUpdateService.SCRAPERS`.
+
+- **OHM** : `ohm_scraper.py` réécrit. Découverte des grilles par sondage HEAD mensuel
+  (fenêtre 24 mois, du plus récent au plus ancien) sur `/grilles/elec/YYYY/MM/ELEC-*.pdf`,
+  complété par le scan des pages d'offre pour les slugs inconnus. Parsing positionnel
+  sans OCR : détection page-table par en-tête `HTT`/`TTC`, puissances 3..36 alignées à
+  gauche, colonne TTC retenue, répartition des cellules fusionnées par programmation
+  dynamique. 12 lignes de produit (Classique, Extra Eco, Premi'Ohm, Sérénité Fixe 1 an,
+  Sérénité Fixe 2 ans, Week-end, Ohm Saisons, Prix Réservé) × puissances 3..36 kVA → 470
+  grilles. Prix TTC corrigés (le parsing MED-62 était faux).
+- **Mécanisme `unreadable_lines`** : une grille publiée mais non extractible (page
+  rasterisée, ex. `ELEC-OhmSaisons_2027`) déclare sa ligne attendue dans
+  `BasePriceScraper.unreadable_lines`. La détection de retrait (`_process_withdrawal_detection`)
+  ne conclut ni en présence ni en absence pour ces lignes — pas de fermeture à tort.
+- **Garde-fou anti fermeture de masse** : si le sondage retrouve 0 ou moins de la moitié
+  des slugs du catalogue, `site_read` reste faux et aucune ligne n'est fermée.
+- **5 autres scrapers** : `site_read = not errors` (une source introuvable/illisible
+  empêche de conclure sur l'absence d'une ligne ; le repli sur les données connues ne
+  prouve rien sur le site). `validate_data` concrète dans `BasePriceScraper` (nom,
+  abonnement, puissance, prix plausibles < 1 €/kWh).
+- **`price_update_service.py`** : recherche de fournisseur insensible à la casse
+  (« Gaz de bordeaux » ≡ « Gaz de Bordeaux ») ; `unreadable_lines` transmis à
+  `_process_withdrawal_detection`.
+- **Tests** : `tests/services/test_price_scrapers/test_ohm_scraper.py` (9 tests sur les
+  9 grilles réelles), `tests/unit/test_offres_locales.py` (+1 test ligne illisible ne
+  compte pas son absence). Suite : 79 OK, 1 échec pré-existant (EDF fallback, hors
+  périmètre).
+
 ## Future Improvements
 
 1. Implement actual PDF parsing (currently using fallback for all)

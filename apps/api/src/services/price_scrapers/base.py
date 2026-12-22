@@ -171,6 +171,11 @@ class BasePriceScraper(ABC):
         # prouve rien. Les scrapers le posent sur leur chemin de retour « lecture live » ;
         # la valeur par défaut reste False.
         self.site_read = False
+        # Lignes (nom, offer_type) dont la grille est publiée sur le site mais n'a pas pu
+        # être lue ce passage (page rasterisée, mise en page inconnue) : la détection de
+        # retrait ne conclut ni en présence ni en absence pour elles. Une grille qu'on ne
+        # sait pas lire n'est pas une grille retirée.
+        self.unreadable_lines: set[tuple[str, str]] = set()
 
     @abstractmethod
     async def fetch_offers(self) -> List[OfferData]:
@@ -182,10 +187,15 @@ class BasePriceScraper(ABC):
         """
         pass
 
-    @abstractmethod
     async def validate_data(self, offers: List[OfferData]) -> bool:
-        """
-        Validate fetched data before saving to database
+        """Contrôle commun des grilles avant enregistrement.
+
+        Les scrapers dont la grille a une forme particulière (prix TTC, colonnes
+        saisonnières, en-têtes `HTT`/`TTC`…) outillent cette méthode avec leurs propres
+        règles. Le contrôle par défaut vérifie qu'aucune ligne n'est incomplète : nom,
+        abonnement, puissance et au moins un prix d'énergie plausible (en €/kWh, donc
+        strictement inférieur à 1). Une grille invalide n'est jamais enregistrée — mieux
+        vaut conserver la grille précédente que de publier un prix faux.
 
         Args:
             offers: List of offers to validate
@@ -193,7 +203,49 @@ class BasePriceScraper(ABC):
         Returns:
             bool: True if data is valid, False otherwise
         """
-        pass
+        if not offers:
+            self.logger.error(f"Aucune grille à valider pour {self.provider_name}")
+            return False
+
+        price_fields = (
+            "base_price",
+            "hp_price",
+            "hc_price",
+            "hp_price_weekend",
+            "hc_price_weekend",
+            "hp_price_winter",
+            "hc_price_winter",
+            "hp_price_summer",
+            "hc_price_summer",
+        )
+
+        for offer in offers:
+            if not offer.name or offer.subscription_price is None or offer.subscription_price <= 0:
+                self.logger.error(
+                    f"Grille incomplète ({self.provider_name}) : {offer.name!r} "
+                    f"abonnement={offer.subscription_price}"
+                )
+                return False
+            if offer.power_kva is None or offer.power_kva <= 0:
+                self.logger.error(
+                    f"Puissance invalide ({self.provider_name}) : {offer.name} {offer.power_kva}"
+                )
+                return False
+            prices = [getattr(offer, field) for field in price_fields]
+            if not any(price is not None and price > 0 for price in prices):
+                self.logger.error(
+                    f"Aucun prix d'énergie ({self.provider_name}) : {offer.name} "
+                    f"{offer.offer_type} {offer.power_kva} kVA"
+                )
+                return False
+            if any(price is not None and price >= 1 for price in prices):
+                self.logger.error(
+                    f"Prix hors bornes ({self.provider_name}) : {offer.name} "
+                    f"{offer.offer_type} {offer.power_kva} kVA"
+                )
+                return False
+
+        return True
 
     async def scrape(self) -> List[OfferData]:
         """

@@ -162,6 +162,8 @@ class PriceUpdateService:
             # True seulement si le site a été lu intégralement ce passage (MED-165) ;
             # le chemin « offres en cache » ne prouve rien sur le site.
             site_read = False
+            # Lignes publiées mais non lues ce passage : ni présence ni absence (MED-165)
+            unreadable_lines: set[tuple[str, str]] = set()
 
             # Use cached offers if provided, otherwise scrape
             if cached_offers:
@@ -173,6 +175,7 @@ class PriceUpdateService:
                 scraper = scraper_class(scraper_urls=provider.scraper_urls)  # type: ignore
                 offers = await scraper.scrape()
                 site_read = bool(getattr(scraper, "site_read", False))
+                unreadable_lines = set(getattr(scraper, "unreadable_lines", set()) or set())
 
             if not offers:
                 return {"success": False, "error": "No offers found", "offers_updated": 0}
@@ -200,7 +203,9 @@ class PriceUpdateService:
             # lors d'une lecture live réussie du site sont fermés après N absences consécutives.
             closed_count = 0
             if local_mode and site_read:
-                closed_count = await self._process_withdrawal_detection(provider.id, offers)
+                closed_count = await self._process_withdrawal_detection(
+                    provider.id, offers, unreadable_lines
+                )
 
             await self.db.commit()
 
@@ -275,8 +280,15 @@ class PriceUpdateService:
         )
 
     async def _get_or_create_provider(self, name: str) -> EnergyProvider:
-        """Get existing provider or create new one with default values"""
-        result = await self.db.execute(select(EnergyProvider).where(EnergyProvider.name == name))
+        """Get existing provider or create new one with default values.
+
+        La recherche ignore la casse : « Gaz de bordeaux » en base et « Gaz de Bordeaux »
+        dans le registre des scrapers sont le même fournisseur — sans cela, chaque
+        rafraîchissement créerait un second fournisseur sans offre.
+        """
+        result = await self.db.execute(
+            select(EnergyProvider).where(EnergyProvider.name.ilike(name)).limit(1)
+        )
         provider = result.scalar_one_or_none()
 
         # Get default values
@@ -484,7 +496,12 @@ class PriceUpdateService:
             },
         )
 
-    async def _process_withdrawal_detection(self, provider_id: str, offers: List[OfferData]) -> int:
+    async def _process_withdrawal_detection(
+        self,
+        provider_id: str,
+        offers: List[OfferData],
+        unreadable_lines: set[tuple[str, str]] | None = None,
+    ) -> int:
         """Détection automatique des offres retirées du site (MED-165, règle « absente du site »).
 
         Pour chaque ligne de produit (`offer_line` + `offer_type`) active en base mais absente
@@ -494,6 +511,10 @@ class PriceUpdateService:
         - à 3 absences consécutives, toutes les grilles de la ligne sont fermées avec
           `closure_reason="withdrawn"` (motif « retirées du site ») ;
         - si la ligne réapparaît, `miss_count` repart à 0 et les grilles sont réactivées.
+
+        `unreadable_lines` (nom, offer_type) sont des lignes dont la grille est publiée sur
+        le site mais n'a pas pu être lue ce passage : ni présence ni absence ne sont
+        prouvées, on ne compte ni ne remise rien pour elles.
 
         N'est appelé que lorsque le scraping a réussi sur TOUTES les sources du fournisseur
         (`site_read`) : une lecture partielle ou un repli ne prouve rien sur l'absence.
@@ -509,6 +530,13 @@ class PriceUpdateService:
         for offer_data in offers:
             line = offer_line(offer_data.name) or (offer_data.name or "").strip().lower()
             scraped_lines.add((line, offer_data.offer_type))
+
+        # Lignes publiées mais non lues ce passage : hors de la règle
+        unreadable_keys: set[tuple[str, str]] = set()
+        for name, offer_type in unreadable_lines or set():
+            line = offer_line(name) or (name or "").strip().lower()
+            if line and offer_type:
+                unreadable_keys.add((line, offer_type))
 
         # Offres actives de ce fournisseur
         result = await self.db.execute(
@@ -570,6 +598,10 @@ class PriceUpdateService:
                             offer.closure_reason = None
                             offer.valid_to = None
                             offer.is_active = True
+                continue
+
+            if key in unreadable_keys:
+                # Grille publiée mais non lisible ce passage : ni presence ni absence.
                 continue
 
             sighting = sightings.get(key)

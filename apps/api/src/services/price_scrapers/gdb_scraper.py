@@ -35,6 +35,9 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
 
     async def fetch_offers(self) -> List[OfferData]:
         all_offers = []
+        # Une source inaccessible empêche de conclure sur l'absence d'une ligne
+        # (MED-165) : `site_read` ne devient vrai qu'avec toutes les sources lues.
+        errors: List[str] = []
 
         async with httpx.AsyncClient(timeout=30.0) as client:
             # Query the API for each offer type
@@ -45,6 +48,7 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
                         f"{self.BASE_URL}/api/prices/elec/{tar_code}/33000"
                     )
                     if response.status_code != 200:
+                        errors.append(f"{key} : HTTP {response.status_code}")
                         self.logger.warning(
                             f"API returned {response.status_code} for {key}"
                         )
@@ -52,6 +56,9 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
 
                     data = response.json()
                     prices_data = data.get("prices", [])
+                    if not prices_data:
+                        errors.append(f"{key} : tarifs vides")
+                        continue
 
                     for price_entry in prices_data:
                         puissance = price_entry.get("puissance")
@@ -62,7 +69,7 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
                         consommation_base = vp.get("consommationBase")
 
                         if abonnement_base is not None:
-                            offers.append(
+                            all_offers.append(
                                 OfferData(
                                     name=info["name"],
                                     offer_type=info["offer_type"],
@@ -70,7 +77,7 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
                                     subscription_price=float(abonnement_base),
                                     base_price=float(consommation_base) if consommation_base else None,
                                     power_kva=puissance,
-                                    valid_from=datetime.now(),
+                                    valid_from=datetime.now(UTC),
                                     offer_url=f"{self.BASE_URL}/api/offers/elec/{tar_code}",
                                 )
                             )
@@ -79,7 +86,7 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
                         hp_hc = vp.get("abonnementHPHC")
                         if hp_hc is not None:
                             # Also need consumption HP/HC
-                            offers.append(
+                            all_offers.append(
                                 OfferData(
                                     name=info["name"],
                                     offer_type="HC_HP",
@@ -89,7 +96,7 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
                                     hc_price=float(vp.get("consommationHC", 0)),
                                     base_price=float(consommation_base) if consommation_base else None,
                                     power_kva=puissance,
-                                    valid_from=datetime.now(),
+                                    valid_from=datetime.now(UTC),
                                     offer_url=f"{self.BASE_URL}/api/offers/elec/{tar_code}",
                                 )
                             )
@@ -99,6 +106,7 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
                     )
 
                 except Exception as e:
+                    errors.append(f"{key} : {e}")
                     self.logger.error(
                         f"Erreur lors du scraping de {key}: {str(e)}"
                     )
@@ -108,7 +116,7 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
             # Return empty rather than fallback - let the service handle it
             return []
 
-        self.site_read = True
+        self.site_read = not errors
         return all_offers
 
     def _get_fallback_offers(self) -> List[OfferData] | None:

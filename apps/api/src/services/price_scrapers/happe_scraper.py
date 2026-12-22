@@ -34,12 +34,16 @@ class HappEPriceScraper(BasePriceScraper):
 
     async def fetch_offers(self) -> List[OfferData]:
         all_offers = []
+        # Une source introuvable ou illisible empêche de conclure sur l'absence d'une
+        # ligne (MED-165) : `site_read` ne devient vrai qu'avec toutes les sources lues.
+        errors: List[str] = []
 
         async with httpx.AsyncClient(timeout=30.0) as client:
             for url in self.scraper_urls:
                 try:
                     response = await client.get(url)
                     if response.status_code != 200:
+                        errors.append(f"{url} : HTTP {response.status_code}")
                         self.logger.warning(f"PDF non trouvé: {url}")
                         continue
 
@@ -53,10 +57,12 @@ class HappEPriceScraper(BasePriceScraper):
                         )
                         all_offers.extend(offers)
                     else:
+                        errors.append(f"{url} : aucune grille lisible")
                         self.logger.warning(
                             f"Aucune offre extraite de {url}"
                         )
                 except Exception as e:
+                    errors.append(f"{url} : {e}")
                     self.logger.error(
                         f"Erreur lors du scraping de {url}: {str(e)}"
                     )
@@ -64,6 +70,7 @@ class HappEPriceScraper(BasePriceScraper):
         # If no offers found, use fallback data
         if not all_offers:
             self.logger.warning("Happ-e scraping échoué, utilisation des données connues")
+            # Repli : `site_read` reste faux, aucune ligne n'est fermée sur ce passage.
             fallback_offers = self._get_fallback_offers()
             if fallback_offers:
                 self.used_fallback = True

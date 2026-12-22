@@ -108,6 +108,8 @@ class FauxScraper:
     offres: list[OfferData] = []
     # True = le site a été lu complètement (les absences sont alors des preuves)
     site_read: bool = True
+    # Lignes publiées mais non lues ce passage (grille rasterisée…) : ni présence ni absence
+    unreadable_lines: set[tuple[str, str]] = set()
 
     def __init__(self, scraper_urls=None):
         self.scraper_urls = scraper_urls
@@ -498,6 +500,35 @@ async def test_un_scraping_partiel_ne_compte_pas_les_absences(db, monkeypatch):
         assert absente.valid_to is None and absente.is_active is True
     finally:
         FauxScraper.site_read = True
+        FauxScraper.offres = []
+
+
+async def test_une_ligne_illisible_ne_compte_pas_son_absence(db, monkeypatch):
+    """Grille publiée mais non lisible ce passage : on ne conclut ni en présence ni en absence."""
+    edf = await fournisseur(db)
+    illisible = grille(edf, "Ohm Saisons", offer_type="SEASONAL")
+    lisible = grille(edf, "Tarif Bleu Été 2026")
+    db.add_all([illisible, lisible])
+    await db.commit()
+    await _sighting(db, edf, "ohm saisons", offer_type="SEASONAL", miss_count=2)
+
+    FauxScraper.offres = [
+        OfferData(name="Tarif Bleu Été 2026", offer_type="BASE", power_kva=6, subscription_price=12.0)
+    ]
+    FauxScraper.unreadable_lines = {("Ohm Saisons", "SEASONAL")}
+    monkeypatch.setitem(PriceUpdateService.SCRAPERS, "EDF", FauxScraper)
+    try:
+        for _ in range(3):
+            result = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+            await _jour_suivant(db, edf, "ohm saisons", offer_type="SEASONAL")
+
+        # Le compteur d'absence reste à 2 : une grille qu'on ne sait pas lire n'est pas retirée
+        assert result["success"] is True and result["offers_closed"] == 0
+        assert (await _sighting_de(db, edf, "ohm saisons", offer_type="SEASONAL")) == 2
+        assert illisible.valid_to is None and illisible.is_active is True
+        assert lisible.valid_to is None and lisible.is_active is True
+    finally:
+        FauxScraper.unreadable_lines = set()
         FauxScraper.offres = []
 
 
