@@ -61,14 +61,19 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
                         continue
 
                     for price_entry in prices_data:
-                        puissance = price_entry.get("puissance")
-                        vp = price_entry.get("valeurParOptionTarifaireType", {})
+                        # Chaque prix expose la liste valeurParPuissanceType :
+                        # {puissance: N, valeurParOptionTarifaireType: {...}}
+                        for pv in price_entry.get("valeurParPuissanceType", []):
+                            puissance = pv.get("puissance")
+                            vp = pv.get("valeurParOptionTarifaireType", {})
 
-                        # Extract BASE subscription and kWh
-                        abonnement_base = vp.get("abonnementBase")
-                        consommation_base = vp.get("consommationBase")
+                            # Extract BASE subscription and kWh
+                            abonnement_base = vp.get("abonnementBase")
+                            consommation_base = vp.get("consommationBase")
 
-                        if abonnement_base is not None:
+                            if puissance is None or abonnement_base is None:
+                                continue
+
                             all_offers.append(
                                 OfferData(
                                     name=info["name"],
@@ -82,24 +87,24 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
                                 )
                             )
 
-                        # Extract HC/HP if available
-                        hp_hc = vp.get("abonnementHPHC")
-                        if hp_hc is not None:
-                            # Also need consumption HP/HC
-                            all_offers.append(
-                                OfferData(
-                                    name=info["name"],
-                                    offer_type="HC_HP",
-                                    description=f"{info['description']} - Heures Pleines/Heures Creuses - puissance {puissance} kVA",
-                                    subscription_price=float(hp_hc),
-                                    hp_price=float(vp.get("consommationHP", 0)),
-                                    hc_price=float(vp.get("consommationHC", 0)),
-                                    base_price=float(consommation_base) if consommation_base else None,
-                                    power_kva=puissance,
-                                    valid_from=datetime.now(UTC),
-                                    offer_url=f"{self.BASE_URL}/api/offers/elec/{tar_code}",
+                            # Extract HC/HP if available
+                            hp_hc = vp.get("abonnementHPHC")
+                            if hp_hc is not None:
+                                # Also need consumption HP/HC
+                                all_offers.append(
+                                    OfferData(
+                                        name=info["name"],
+                                        offer_type="HC_HP",
+                                        description=f"{info['description']} - Heures Pleines/Heures Creuses - puissance {puissance} kVA",
+                                        subscription_price=float(hp_hc),
+                                        hp_price=float(vp.get("consommationHP", 0)),
+                                        hc_price=float(vp.get("consommationHC", 0)),
+                                        base_price=float(consommation_base) if consommation_base else None,
+                                        power_kva=puissance,
+                                        valid_from=datetime.now(UTC),
+                                        offer_url=f"{self.BASE_URL}/api/offers/elec/{tar_code}",
+                                    )
                                 )
-                            )
 
                     self.logger.info(
                         f"Successfully scraped offer {info['name']} ({len(prices_data)} tariffs)"
