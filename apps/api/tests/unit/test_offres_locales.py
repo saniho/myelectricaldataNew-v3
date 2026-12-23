@@ -290,6 +290,41 @@ async def test_le_scraping_local_ne_ferme_que_la_ligne_remplacee(db, monkeypatch
     assert meme_ligne_autre_type.valid_to is None
 
 
+async def test_un_repli_ne_ferme_pas_les_autres_puissances_de_la_ligne(db, monkeypatch):
+    """Lecture non concluante (repli ou lecture partielle) : rien n'est fermé (MED-165).
+
+    Reproduit la régression Plenitude : un scraper en repli ne retourne qu'une
+    puissance de la ligne ; les autres puissances ne sont pas des absences prouvées
+    et ne doivent pas être fermées « remplacées ».
+    """
+    edf = await fournisseur(db)
+    cible = grille(edf, "Pleniweb 1 an", kva=3)
+    autres = [grille(edf, "Pleniweb 1 an", kva=kva) for kva in (6, 9, 12)]
+    db.add_all([cible, *autres])
+    await db.commit()
+
+    FauxScraper.offres = [
+        OfferData(
+            name="Pleniweb 1 an", offer_type="BASE", power_kva=3,
+            subscription_price=12.0, base_price=0.20,
+        )
+    ]
+    FauxScraper.site_read = False
+    monkeypatch.setitem(PriceUpdateService.SCRAPERS, "EDF", FauxScraper)
+    try:
+        result = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+    finally:
+        FauxScraper.site_read = True
+        FauxScraper.offres = []
+
+    assert result["success"] is True
+    # Ni la puissance retournée par le repli ni les autres ne sont touchées
+    for g in (cible, *autres):
+        assert g.valid_to is None
+        assert g.closure_reason is None
+        assert g.is_active is True
+
+
 async def test_le_scraping_local_remet_en_service_une_grille_reproposee(db, monkeypatch):
     edf = await fournisseur(db)
     fermee = grille(

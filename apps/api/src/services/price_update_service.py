@@ -182,7 +182,18 @@ class PriceUpdateService:
 
             # Deactivate old offers
             if local_mode:
-                await self._deactivate_superseded_local(provider.id, offers)
+                # MED-165 : une grille n'est « remplacée » que si le site a été lu
+                # intégralement ce passage. Un repli ou une lecture partielle ne prouve
+                # rien sur l'absence d'une puissance ou d'une ligne : rien n'est fermé.
+                if site_read:
+                    await self._deactivate_superseded_local(
+                        provider.id, offers, unreadable_lines
+                    )
+                else:
+                    logger.info(
+                        f"Lecture non concluante pour {provider_name} "
+                        f"(repli ou lecture partielle) : aucune grille fermée"
+                    )
             else:
                 await self._deactivate_old_offers(provider.id)
 
@@ -343,7 +354,10 @@ class PriceUpdateService:
         logger.info(f"Deactivated {len(old_offers)} old offers for provider {provider_id}")
 
     async def _deactivate_superseded_local(
-        self, provider_id: str, offers: List[OfferData]
+        self,
+        provider_id: str,
+        offers: List[OfferData],
+        unreadable_lines: set[tuple[str, str]] | None = None,
     ) -> None:
         """Ferme les grilles du fournisseur absentes du scraping local (MED-165).
 
@@ -352,6 +366,11 @@ class PriceUpdateService:
         de même ligne de produit (`offer_line`) et même type que quelque chose que le site propose
         encore, mais que le scraping ne renvoie plus, sont fermées — une grille d'une autre ligne
         (un autre produit du même fournisseur) n'est jamais touchée.
+
+        N'est appelé que lorsque le site a été lu intégralement ce passage (`site_read`) : un
+        repli ou une lecture partielle ne prouve rien sur l'absence d'une puissance. Les lignes
+        de `unreadable_lines` (publiées mais non lues) sont exclues, comme dans la règle de
+        retrait : ni présence ni absence.
 
         La clôture pose `valid_to` et `closure_reason` sans toucher `is_active`, comme le
         nettoyage MED-159.
@@ -362,6 +381,12 @@ class PriceUpdateService:
             line = offer_line(offer_data.name) or (offer_data.name or "").strip().lower()
             scraped_lines.add((line, offer_data.offer_type))
             scraped_rows.add((offer_data.name, offer_data.offer_type, offer_data.power_kva))
+
+        unreadable_keys: set[tuple[str, str]] = set()
+        for name, offer_type in unreadable_lines or set():
+            line = offer_line(name) or (name or "").strip().lower()
+            if line and offer_type:
+                unreadable_keys.add((line, offer_type))
 
         result = await self.db.execute(
             select(EnergyOffer).where(
@@ -378,6 +403,8 @@ class PriceUpdateService:
             line = offer_line(offer.name) or (offer.name or "").strip().lower()
             if (line, offer.offer_type) not in scraped_lines:
                 continue  # grille d'une autre ligne de produit : hors périmètre du scraping
+            if (line, offer.offer_type) in unreadable_keys:
+                continue  # ligne publiée mais non lue ce passage : on ne conclut rien
             if (offer.name, offer.offer_type, offer.power_kva) in scraped_rows:
                 continue  # le site la propose encore
             offer.valid_to = now

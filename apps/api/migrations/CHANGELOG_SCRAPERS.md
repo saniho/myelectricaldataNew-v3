@@ -478,6 +478,33 @@ Plenitude, Urban Solar — 6 fournisseurs ajoutés au registre `PriceUpdateServi
   compte pas son absence). Suite : 79 OK, 1 échec pré-existant (EDF fallback, hors
   périmètre).
 
+## Date: 2026-12-23
+
+### Correctifs post-déploiement étape B : fermetures à tort + grilles Gaz de Bordeaux manquantes
+
+**Scrapers concernés** : tous (règle de fermeture `superseded`), Gaz de Bordeaux.
+
+- **`_deactivate_superseded_local` conditionné à `site_read` (MED-165)** : la fonction
+  fermait les grilles absentes du scraping **même lors d'un repli ou d'une lecture
+  partielle**. Constat en production : Plenitude (repli → 1 puissance) avait fermé 8
+  grilles « Pleniweb 1 an » et Gaz de Bordeaux (lecture échouée le 22/12) 26 grilles
+  NovaFixe/NovaFlex. Un repli ne prouve rien : la fermeture n'a lieu que si le site a
+  été lu intégralement ce passage, comme pour la détection de retrait. Les lignes
+  `unreadable_lines` sont désormais aussi exclues de cette fermeture (cohérence avec
+  `_process_withdrawal_detection` : ni présence ni absence).
+- **Gaz de Bordeaux — puissances ≥ 18 kVA** : le `continue` sur `abonnementBase` absent
+  sautait aussi le bloc HC/HP. L'API de souscription publie bien 18/24/30/36 kVA avec
+  `abonnementHPHC` + prix HP/HC (option BASE non proposée à ces puissances). Le scraper
+  produit désormais **26 grilles** au lieu de 18 (5 BASE + 8 HC/HP par offre).
+- **Remise en service** : les 8 grilles Plenitude fermées à tort sont rouvertes par
+  script de données (`valid_to`/`closure_reason` vidés) ; les 26 grilles Gaz de Bordeaux
+  fermées sont recréées automatiquement au prochain rafraîchissement.
+- **Tests** : `tests/services/test_price_scrapers/test_gdb_scraper.py` (4 tests sur les
+  réponses API réelles en fixture : puissances ≥ 18 kVA, lecture intégrale, source en
+  erreur, tout en erreur), `tests/unit/test_offres_locales.py` (+1 test : un repli ne
+  ferme pas les autres puissances de la ligne). Suite : 119 OK, 1 échec pré-existant
+  (EDF fallback, hors périmètre).
+
 ## Future Improvements
 
 1. Implement actual PDF parsing (currently using fallback for all)

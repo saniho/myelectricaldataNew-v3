@@ -1,6 +1,5 @@
 """Gaz de Bordeaux / Ecodigo price scraper - Fetches tariffs from official API"""
-import re
-from typing import List, Dict
+from typing import List
 import httpx
 from datetime import datetime, UTC
 
@@ -67,25 +66,29 @@ class GazDeBordeauxPriceScraper(BasePriceScraper):
                             puissance = pv.get("puissance")
                             vp = pv.get("valeurParOptionTarifaireType", {})
 
-                            # Extract BASE subscription and kWh
+                            if puissance is None:
+                                continue
+
+                            # Extract BASE subscription and kWh.
+                            # Les puissances ≥ 18 kVA sont publiées sans abonnement BASE
+                            # (option BASE non proposée) : on saute seulement ce bloc,
+                            # l'offre HC/HP reste à lire pour ces puissances.
                             abonnement_base = vp.get("abonnementBase")
                             consommation_base = vp.get("consommationBase")
 
-                            if puissance is None or abonnement_base is None:
-                                continue
-
-                            all_offers.append(
-                                OfferData(
-                                    name=info["name"],
-                                    offer_type=info["offer_type"],
-                                    description=f"{info['description']} - puissance {puissance} kVA",
-                                    subscription_price=float(abonnement_base),
-                                    base_price=float(consommation_base) if consommation_base else None,
-                                    power_kva=puissance,
-                                    valid_from=datetime.now(UTC),
-                                    offer_url=f"{self.BASE_URL}/api/offers/elec/{tar_code}",
+                            if abonnement_base is not None:
+                                all_offers.append(
+                                    OfferData(
+                                        name=info["name"],
+                                        offer_type=info["offer_type"],
+                                        description=f"{info['description']} - puissance {puissance} kVA",
+                                        subscription_price=float(abonnement_base),
+                                        base_price=float(consommation_base) if consommation_base else None,
+                                        power_kva=puissance,
+                                        valid_from=datetime.now(UTC),
+                                        offer_url=f"{self.BASE_URL}/api/offers/elec/{tar_code}",
+                                    )
                                 )
-                            )
 
                             # Extract HC/HP if available
                             hp_hc = vp.get("abonnementHPHC")
