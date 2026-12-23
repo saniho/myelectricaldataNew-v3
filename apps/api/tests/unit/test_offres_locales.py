@@ -349,6 +349,47 @@ async def test_le_scraping_local_remet_en_service_une_grille_reproposee(db, monk
     assert fermee.is_active is True
 
 
+async def test_une_clé_deja_ouverte_ne_reactive_pas_la_version_fermee(db, monkeypatch):
+    """La grille encore ouverte reçoit la mise à jour : jamais de réactivation en doublon.
+
+    Une grille fermée garde `is_active=True` (MED-159) : sans tri sur `valid_to`, elle est
+    rééquipotentielle à l'active, reçoit les valeurs du site et se réactive à côté d'elle
+    (régression OHM du 23/12 : 302 doublons actifs).
+    """
+    edf = await fournisseur(db)
+    # La version fermée est la plus récemment mise à jour : elle gagnerait un tie-break
+    # sur `updated_at` si `valid_to` n'était pas prioritaire
+    fermee = grille(
+        edf, "Tarif Bleu Été 2026",
+        valid_to=MAINTENANT - timedelta(days=10),
+        closure_reason="superseded",
+        updated_at=MAINTENANT,
+    )
+    ouverte = grille(edf, "Tarif Bleu Été 2026", updated_at=MAINTENANT - timedelta(days=5))
+    db.add_all([fermee, ouverte])
+    await db.commit()
+
+    FauxScraper.offres = [
+        OfferData(
+            name="Tarif Bleu Été 2026", offer_type="BASE", power_kva=6,
+            subscription_price=13.0, base_price=0.30,
+        )
+    ]
+    monkeypatch.setitem(PriceUpdateService.SCRAPERS, "EDF", FauxScraper)
+
+    result = await PriceUpdateService(db).update_provider("EDF", local_mode=True)
+
+    assert (result["offers_created"], result["offers_updated"]) == (0, 1)
+    assert await compte(db) == 2
+    # Seule la grille ouverte est mise à jour
+    assert float(ouverte.base_price) == 0.30
+    assert ouverte.valid_to is None and ouverte.closure_reason is None
+    # La version fermée reste fermée : pas de réactivation en doublon
+    assert fermee.valid_to is not None
+    assert fermee.closure_reason == "superseded"
+    assert float(fermee.base_price) == 0.25
+
+
 async def test_un_scraping_local_sans_offre_ne_touche_a_rien(db, monkeypatch):
     """Site injoignable sans repli : rien n'est fermé, la base reste en l'état."""
     edf = await fournisseur(db)

@@ -447,9 +447,14 @@ class PriceUpdateService:
             )
         )
         if local_mode:
-            # Toutes les grilles équivalentes, active d'abord puis la plus récemment mise à jour
+            # Toutes les grilles équivalentes. Une grille fermée garde `is_active=True`
+            # (MED-159 : la clôture ne touche pas `is_active`) : le tri porte donc sur
+            # `valid_to` — la grille encore ouverte passe avant une version fermée, sinon
+            # la version fermée serait rééquipotentielle, réécrite avec les valeurs du
+            # site et réactivée à côté de l'active (doublon). À égalité d'ouverture, la
+            # plus récemment mise à jour.
             query = query.order_by(
-                EnergyOffer.is_active.desc(), EnergyOffer.updated_at.desc()
+                EnergyOffer.valid_to.is_(None).desc(), EnergyOffer.updated_at.desc()
             ).limit(1)
             result = await self.db.execute(query)
             existing_offer = result.scalars().first()
