@@ -62,6 +62,7 @@ Structure de donnees pour une offre:
 
 | [Mint Energie](./mint.md) | `mint_scraper.py` | PDF officiel | 100% vert |
 | [Happ-e](./happe.md) | `happe_scraper.py` | PDF officiel | Fixe 1 an |
+| [LLUM energie](./llum.md) | `llum_scraper.py` | PDF officiel | Fixe 1 an (SEASONAL) |
 | [Plenitude](./plenitude.md) | `plenitude_scraper.py` | PDF officiel | Fixe 1 an |
 
 ## Mise a jour des tarifs

@@ -583,6 +583,38 @@ Plenitude, Urban Solar — 6 fournisseurs ajoutés au registre `PriceUpdateServi
   `tests/fixtures/plenitude/`. Validation live : `site_read=True`, `errors=[]`, 35
   offres. `ruff check` vert sur les fichiers touchés.
 
+## Date: 2026-12-23
+
+### Phase 4, lot 3 : LLUM relu en direct (grille saisonnière SEASONAL)
+
+**Scrapers concernés** : LLUM energie (`llum_scraper.py`).
+
+- **Cause de l'échec** : l'ancienne seconde URL (fiche TRV août 2024) ne publie pas de
+  grille et le scraper ne lisait que la page 0 du PDF combine sans extraire les prix
+  kWh. Résultat : 1 offre BASE avec `base_price=0,13565` (valeur du repli), les 16
+  autres grilles sans mise à jour.
+- **Lecture réelle** : `llum_scraper.py` réécrit (pdfplumber, pas d'OCR). La page unique
+  porte deux sections repérées par leur titre (jamais par l'URL) : « Offre BASE (CU4) »
+  (9 puissances) et « Offre HEURES PLEINES / HEURES CREUSES (MU4) » (8 puissances). Les
+  abonnements sont déjà en €/mois TTC (pas de conversion). Les prix kWh saisonniers (8
+  valeurs à 5 décimales sur la ligne 15 kVA, cellules fusionnées) sont séparés en
+  `hp_price_winter`/`hc_price_winter` (saison haute, hiver) et `hp_price_summer`/
+  `hc_price_summer` (saison basse, été). Le 3 kVA n'a pas de colonnes HP/HC (absence
+  publiée, pas supposée).
+- **Convention** : la grille est « tout compris » (fourniture + acheminement inclus, bloc
+  Taxes du PDF). Abonnement et kWh publiés en TTC, aucune addition.
+- **Résultat** : 17 offres SEASONAL (9 BASE CU4 + 8 MU4), abonnements 12,13 → 56,28
+  €/mois, `valid_from = 2026-12-01`.
+- **Migration** : `update_llum_scraper_url.py` remplace `scraper_urls` de LLUM par l'URL
+  combine unique (la fiche TRV août 2024 est retirée).
+- **MED-165** : `errors` exposé, `site_read = not errors` ; repli (3 kVA, BASE) uniquement
+  si le PDF tombe : `used_fallback=True`, `site_read` faux, aucune ligne fermée.
+- **Tests** : `tests/services/test_price_scrapers/test_llum_scraper.py` (8 tests :
+  lecture des 2 sections, abonnements mensuels, prix saisonniers, identification par le
+  titre, document étranger rejeté, source absente, repli), fixture PDF sous
+  `tests/fixtures/llum/`. Validation live : `site_read=True`, `errors=[]`, 17 offres.
+  `ruff check` vert sur les fichiers touchés.
+
 ## Future Improvements
 
 1. Implement actual PDF parsing (currently using fallback for all)
