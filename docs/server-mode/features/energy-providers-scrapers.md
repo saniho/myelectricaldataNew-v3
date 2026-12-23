@@ -35,6 +35,12 @@ Exemples:
 - ALPIQ: `https://logo.clearbit.com/alpiq.com`
 - Alterna: `https://logo.clearbit.com/alterna-energie.fr`
 - Ekwateur: `https://logo.clearbit.com/ekwateur.fr`
+- OHM: `https://logo.clearbit.com/ohm-energie.com`
+- LLUM energie: `https://logo.clearbit.com/llum.fr`
+- Happ-e: `https://logo.clearbit.com/happ-e.fr`
+- Gaz de Bordeaux: `https://logo.clearbit.com/gazdebordeaux.fr`
+- Plenitude: `https://logo.clearbit.com/eniplenitude.fr`
+- Urban Solar: `https://logo.clearbit.com/urbansolarenergy.fr`
 
 ### Scrapers disponibles
 
@@ -48,8 +54,14 @@ Exemples:
 | **ALPIQ** | PDF | Stable et Référence | 34 offres |
 | **Alterna** | PDF × 3 | Locale, Française, VE | 34 offres |
 | **Ekwateur** | Web | Site web tarifs | 18 offres |
+| **OHM** | PDF (sondage mensuel) | Grilles `/grilles/elec/` | 470 offres (12 lignes) |
+| **LLUM energie** | PDF | Grille tarifaire | fallback |
+| **Happ-e** | PDF | Grille tarifaire | fallback |
+| **Gaz de Bordeaux** | API | Prix elec par tar code | API |
+| **Plenitude** | PDF | Pleniweb / Plenifix 1 an | fallback |
+| **Urban Solar** | PDF | Tarifs SMB / BV | PDF |
 
-**Total : ~253 offres**
+**Total : ~253 offres live + 470 OHM**
 
 ## Détails des Scrapers
 
