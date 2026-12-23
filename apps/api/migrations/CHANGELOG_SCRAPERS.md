@@ -547,6 +547,42 @@ Plenitude, Urban Solar — 6 fournisseurs ajoutés au registre `PriceUpdateServi
   Suite `tests/services` : 68 OK, 1 échec pré-existant (EDF fallback, hors périmètre) ;
   `ruff check` vert sur les fichiers touchés.
 
+## Date: 2026-12-23
+
+### Phase 4, lot 2 : Plenitude relu en direct (grille à 10 valeurs)
+
+**Scrapers concernés** : Plenitude (`plenitude_scraper.py`).
+
+- **Cause de l'échec** : la regex `(\d+)\s+kVA\s+([\d\s,]+)…` agrège les nombres de la
+  ligne en un seul token → `float('134.64174.360…')` lève `ValueError` **à chaque
+  passage** (log « Erreur parsing PDF Plenitude » constaté en prod le 23/12). Le
+  scraper retombait donc sur son repli : 1 grille mise à jour, 17 grilles figées.
+- **Lecture réelle** : une ligne de tableau porte **10 nombres** —
+  `abo_HT abo_TTC base_HT base_TTC aboHC_HT aboHC_TTC HP_HT HP_TTC HC_HT HC_TTC` —
+  (4 quand la puissance n'a pas de colonnes HP/HC). Chaque nombre est relevé
+  individuellement (format français, millaires acceptés), chaque paire HT/TTC est
+  contrôlée (bande de taxes : abonnement ×1,2-×1,5, énergie ×1,35-×1,7), et les 9
+  puissances doivent être présentes.
+- **Offre identifiée par le titre du document** (« Offre de fourniture d'électricité
+  Pleniweb/Plenifix »), jamais par l'URL : un lien personnalisé en base ne peut pas
+  changer l'offre publiée. Date de grille (`souscription du 01/10/2026`) → `valid_from`.
+- **Convention** : la note (5) du PDF indique que l'abonnement inclut la CTA (part
+  d'acheminement) et que le kWh inclut la CSPE — grille « tout compris », aucune
+  addition, seulement `abonnement_annuel_TTC / 12` → €/mois TTC. Valeurs identiques à
+  Selectra/LesFurets (3 kVA : 14,53 €/mois, 0,18373 €/kWh).
+- **Résultat** : 35 grilles — Pleniweb 1 an 9 BASE + 9 HC_HP, Plenifix 1 an 9 BASE +
+  8 HC_HP (le 3 kVA Plenifix n'a pas de colonnes HP/HC : absence publiée, pas
+  supposée). Corrige la seule grille fausse en base (Pleniweb BASE 3 kVA : 134,64 €/an
+  et 0,20659 issus du repli → 14,53 €/mois et 0,18373).
+- **MED-165** : `errors` exposé, `site_read = not errors` ; repli (14,53 / 0,18373)
+  uniquement si les **deux** PDFs tombent : `used_fallback=True`, `site_read` faux,
+  aucune ligne fermée.
+- **Tests** : `tests/services/test_price_scrapers/test_plenitude_scraper.py` (8 tests :
+  lecture des 2 grilles, conversion annuel → mensuel, identification par le titre,
+  document étranger rejeté, source absente, repli), fixtures PDF sous
+  `tests/fixtures/plenitude/`. Validation live : `site_read=True`, `errors=[]`, 35
+  offres. `ruff check` vert sur les fichiers touchés.
+
 ## Future Improvements
 
 1. Implement actual PDF parsing (currently using fallback for all)
