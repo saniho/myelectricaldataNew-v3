@@ -61,6 +61,7 @@ Structure de donnees pour une offre:
 | [Octopus Energy](./octopus.md) | `octopus_scraper.py` | HelloWatt | Marche |
 
 | [Mint Energie](./mint.md) | `mint_scraper.py` | PDF officiel | 100% vert |
+| [Happ-e](./happe.md) | `happe_scraper.py` | PDF officiel | Fixe 1 an |
 
 ## Mise a jour des tarifs
 

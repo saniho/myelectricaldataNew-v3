@@ -511,6 +511,42 @@ Plenitude, Urban Solar — 6 fournisseurs ajoutés au registre `PriceUpdateServi
   ferme pas les autres puissances de la ligne ; une clé déjà ouverte ne réactive pas la
   version fermée). Suite : 120 OK, 1 échec pré-existant (EDF fallback, hors périmètre).
 
+## Date: 2026-12-23
+
+### Phase 4, lot 1 : Happ-e relu en direct (fourniture + acheminement)
+
+**Scrapers concernés** : Happ-e (`happe_scraper.py`).
+
+- **Réseau** : `happ-e.fr` renvoie HTTP 403 aux clients sans profil de navigateur — les
+  deux URLs du fournisseur n'étaient donc jamais lues. Le scraper envoie un
+  `User-Agent` de navigateur (`BROWSER_HEADERS`) : les deux PDFs répondent 200.
+- **Lecture réelle** : `happe_scraper.py` réécrit (pdfplumber, sans OCR). Page de l'offre
+  repérée par `Comptage Simple` + `Comptage Heures Pleines` + `Prix en €/kWh`, sections
+  BASE / HC_HP, rangées d'abonnement `puissance HTT TTC` (colonnes remises dans l'ordre :
+  la fiche coupe la rangée 36 kVA sur deux lignes), prix d'énergie à 5 décimales
+  dédoublonnés, section TURPE retenue par titre exact « … - COURTE UTILISATION » (la
+  grille MOYENNE est exclue), date de vigueur lue → `valid_from`.
+- **Convention « tout compris »** : la base publie l'abonnement en €/mois TTC et le kWh
+  en €/kWh TTC, fourniture + acheminement compris (comme Urban Solar, LLUM et les
+  abonnements TRV d'Alpiq/Ekwateur). Les PDFs séparent les deux parts → le scraper les
+  additionne : abonnement = (fourniture TTC annuelle + part fixe TURPE CU4 TTC) / 12,
+  kWh = fourniture + part variable CU4 pondérée (151/365, saison haute novembre→mars).
+  Tous les compteurs Linky sont facturés en CU4, y compris en option Base (délibération
+  CRE 2024-42 : les FTA non saisonnalisées ont disparu au 01/08/2024).
+- **Résultat** : 17 grilles (9 BASE 3→36 kVA, 8 HC_HP 6→36 kVA), dédupliquées entre les
+  deux documents. Abonnements 11,87 → 51,41 €/mois, **identiques** à ceux de Selectra ;
+  Base 0,28252 €/kWh (Selectra 0,2845, écart 0,7 %). `valid_from = 2026-12-01`.
+- **MED-165** : `errors` exposé sur le scraper, `site_read = not errors` ; source
+  absente ou PDF illisible → lecture partielle sans conclusion. Le repli sur la grille
+  connue (11,87 / 0,28252, 3 kVA) n'a lieu que si les **deux** PDFs tombent :
+  `used_fallback=True`, `site_read` faux, aucune ligne fermée.
+- **Tests** : `tests/services/test_price_scrapers/test_happe_scraper.py` (10 tests :
+  lecture complète des 2 PDFs, déduplication, formules d'abonnement et d'énergie, profil
+  de navigateur, source absente, PDF invalide, repli sans conclusion), fixtures PDF sous
+  `tests/fixtures/happe/`. Validation live : `site_read=True`, `errors=[]`, 17 offres.
+  Suite `tests/services` : 68 OK, 1 échec pré-existant (EDF fallback, hors périmètre) ;
+  `ruff check` vert sur les fichiers touchés.
+
 ## Future Improvements
 
 1. Implement actual PDF parsing (currently using fallback for all)
