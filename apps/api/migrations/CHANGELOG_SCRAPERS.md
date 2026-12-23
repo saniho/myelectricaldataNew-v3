@@ -499,11 +499,17 @@ Plenitude, Urban Solar — 6 fournisseurs ajoutés au registre `PriceUpdateServi
 - **Remise en service** : les 8 grilles Plenitude fermées à tort sont rouvertes par
   script de données (`valid_to`/`closure_reason` vidés) ; les 26 grilles Gaz de Bordeaux
   fermées sont recréées automatiquement au prochain rafraîchissement.
+- **`_save_offer` : plus de doublons à la remise en service** : le tri
+  `is_active.desc()` ne discrimine pas une grille fermée (elle garde `is_active=True`,
+  MED-159) : la version fermée recevait les valeurs du site et se réactivait à côté de
+  l'active — **302 doublons OHM** constatés le 23/12 au premier refresh. Le tri porte
+  désormais sur `valid_to IS NULL` (grille ouverte d'abord), puis `updated_at`. Les 302
+  doublons ont été fermés (`superseded`) : 470 grilles OHM actives, aucun doublon.
 - **Tests** : `tests/services/test_price_scrapers/test_gdb_scraper.py` (4 tests sur les
   réponses API réelles en fixture : puissances ≥ 18 kVA, lecture intégrale, source en
-  erreur, tout en erreur), `tests/unit/test_offres_locales.py` (+1 test : un repli ne
-  ferme pas les autres puissances de la ligne). Suite : 119 OK, 1 échec pré-existant
-  (EDF fallback, hors périmètre).
+  erreur, tout en erreur), `tests/unit/test_offres_locales.py` (+2 tests : un repli ne
+  ferme pas les autres puissances de la ligne ; une clé déjà ouverte ne réactive pas la
+  version fermée). Suite : 120 OK, 1 échec pré-existant (EDF fallback, hors périmètre).
 
 ## Future Improvements
 
