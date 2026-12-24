@@ -1,5 +1,41 @@
 # Changelog - Energy Provider Scrapers Update
 
+## Date: 2026-12-24
+
+### Phase 4, lot 4 : Urban Solar réécrit — 34 grilles particulières lues en direct
+
+**Fichier**: `src/services/price_scrapers/urbansolar_scraper.py`
+**Migration**: `migrations/update_urbansolar_scraper_urls.py`
+
+Le scraper Urban Solar ne produisait **aucune offre** (0 offre en base au 24/12) : le
+parsing par regex sur `extract_text` ne trouvait pas les lignes du tableau, l'identification
+se faisait **par l'URL** (leçon LLUM : un PDF pro en 2e position basculait le scraper sur
+`smb_hphc` inexistant, clé `bv_hphc` absente d'OFFER_INFO), et le repli embarqué était
+incohérent (39,71 € / 3 kVA = l'abonnement 36 kVA confondu).
+
+Réécriture complète, calquée sur LLUM :
+
+- **Identification par le contenu** : « TARIFS PARTICULIERS » sans « STOCKAGE VIRTUEL » →
+  SMB (2 options dans un même PDF) ; « STOCKAGE VIRTUEL » ± « CREUSES » → BV Base /
+  BV HP/HC ; sinon `ValueError` → source en erreur, `site_read` faux (MED-165).
+- **Lecture positionnelle** (pdfplumber `extract_words` + `lines`) : colonnes repérées par
+  plages de `x`, lignes par proximité verticale (5 pt), **cellules d'énergie fusionnées**
+  par les séparateurs horizontaux de la colonne. La césure de la grille BV Base
+  (`y=342.7`) est donc respectée : {3, 6} kVA → 0,2001 TTC, {9 → 36} kVA → 0,1985 TTC.
+- **Prix TTC** : colonne `(€/mois TTC)` pour l'abonnement, valeur la plus élevée des deux
+  prix d'une cellule (TTC = HT × TVA > HT) pour l'énergie. `valid_from = 2026-08-01`
+  (« Au 01/08/2026 » des 3 PDFs).
+- **34 offres** : SMB Base 9, SMB HP/HC 8 (3 kVA sans abonnement), BV Base 9,
+  BV HP/HC 8 (3 kVA sans abonnement) ; clé `bv_hphc` ajoutée à `OFFER_INFO`.
+- **PDF professionnel retiré du périmètre** (migration) : HT seul + part fixe
+  d'acheminement, incompatible avec la convention TTC ; s'il était reconfiguré, son contenu
+  serait rejeté → erreur, aucune fermeture. Repli corrigé : SMB BASE 3 kVA,
+  12,17 € TTC + 0,2180 TTC.
+- **Tests** : 11 tests (`test_urbansolar_scraper.py`) sur les 3 fixtures PDF + le PDF pro
+  (rejet) : 34 offres, césure BV Base, prix TTC, identification par le contenu,
+  `fetch_offers` live (`site_read=True`), source absente, repli sans conclusion, URL pro
+  reconfigurée.
+
 ## Date: 2026-12-21
 
 ### Phase 4, étape A : trois sources cassées réparées + marque Vattenfall retirée

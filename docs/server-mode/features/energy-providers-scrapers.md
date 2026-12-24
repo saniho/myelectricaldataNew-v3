@@ -59,7 +59,7 @@ Exemples:
 | **Happ-e** | PDF | Grille tarifaire | fallback |
 | **Gaz de Bordeaux** | API | Prix elec par tar code | API |
 | **Plenitude** | PDF | Pleniweb / Plenifix 1 an | fallback |
-| **Urban Solar** | PDF | Tarifs SMB / BV | PDF |
+| **Urban Solar** | PDF × 3 | SMB Part., BV Base, BV HP/HC (TTC) | 34 offres |
 
 **Total : ~253 offres live + 470 OHM**
 
